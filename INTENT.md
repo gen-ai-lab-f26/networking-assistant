@@ -4,8 +4,8 @@ Keep it to one page. Write it first, then update it when testing changes your mi
 Product: Networking Assistant · Team: Maverick Fu, Jia Xie Tang · Product Page: https://gen-ai-lab-f26.github.io/networking-assistant/
 
 1. Who is it for?
-The person: An NYU sophomore recruiting right now for summer 2027 finance or consulting internships, who has to reach out to dozens of alumni and professionals and is tracking it in a spreadsheet or in their head. First testers: [names of 2-3 recruiting classmates].
-How you'll reach them to test: Classmates and club members we already know (Stern finance and consulting clubs, our own friends who are recruiting). We sit with each one for 15 minutes, in person, before Dec 8.
+The person: An NYU sophomore recruiting right now for summer 2027 finance or consulting internships, who has to reach out to dozens of alumni and professionals and is tracking it in a spreadsheet or in their head. First testers: 4-5 friends and classmates who are recruiting now: [names].
+How you'll reach them to test: We already know them. Each one uses the prototype for about 15 minutes, in person, before Dec 8, on a real person they want to contact. We watch and don't coach.
 2. Their workflow today, and with your product
 Today (before): Search LinkedIn for alumni, copy names into a spreadsheet (or don't), write each cold email from scratch or ask ChatGPT for a generic one, fix the details by hand, forget who replied and when to follow up, write thank-you notes from memory days later.
 With your product (after): Import LinkedIn connections (CSV) or paste a profile. The app ranks who to contact first, drafts a short personalized email or LinkedIn note from the saved profile, flags any fact it can't back up, and keeps a list of who needs a follow-up or thank-you and when. The student edits and sends the email themselves.
