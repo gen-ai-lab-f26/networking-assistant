@@ -1,50 +1,33 @@
-# INTENT.md: one-page product brief
-
+INTENT.md: one-page product brief
 Keep it to one page. Write it first, then update it when testing changes your mind.
 
-**Product:** [Name] · **Team:** [Names] · **Product Page:** [Link]
+Product: Networking Assistant · Team: Maverick Fu, Jia Xie Tang · Product Page: https://gen-ai-lab-f26.github.io/networking-assistant/
 
-## 1. Who is it for?
+1. Who is it for?
+The person: An NYU sophomore recruiting right now for summer 2027 finance or consulting internships, who has to reach out to dozens of alumni and professionals and is tracking it in a spreadsheet or in their head. First testers: [names of 2-3 recruiting classmates].
+How you'll reach them to test: Classmates and club members we already know (Stern finance and consulting clubs, our own friends who are recruiting). We sit with each one for 15 minutes, in person, before Dec 8.
+2. Their workflow today, and with your product
+Today (before): Search LinkedIn for alumni, copy names into a spreadsheet (or don't), write each cold email from scratch or ask ChatGPT for a generic one, fix the details by hand, forget who replied and when to follow up, write thank-you notes from memory days later.
+With your product (after): Import LinkedIn connections (CSV) or paste a profile. The app ranks who to contact first, drafts a short personalized email or LinkedIn note from the saved profile, flags any fact it can't back up, and keeps a list of who needs a follow-up or thank-you and when. The student edits and sends the email themselves.
+3. Your core claim
+A recruiting student can go from a pasted LinkedIn profile to a cold email they would send with only small edits in under 3 minutes, with zero made-up facts about the person.
 
-*A real person or group you can put the prototype in front of before December 8. Not "students" or "busy professionals."*
+4. Why not just use a plain AI chat?
+No made-up facts: code checks every name, company, role and school in the draft against the saved profile. Anything that isn't there is flagged and blocked. A plain chatbot happily invents a shared club or the wrong job title.
+It remembers: one tracker with every contact, status and follow-up date. A chat forgets after the conversation ends.
+Rules you can see: who to contact first is ranked by simple, visible rules (NYU alum, same club, target role), not a black box.
+5. Where a person checks the AI
+The student reviews and edits every draft before using it. The app only creates drafts: it never sends an email or LinkedIn message by itself. Any flagged fact must be fixed or removed by the student before the draft can be copied.
 
-- **The person:**
-- **How you'll reach them to test:**
+6. What one run costs
+Cost per run: $[measure] (one run = one email draft from one profile)
+How you measured it: Generate 10 drafts in the cube, compare the "On me" credit before and after, divide by 10.
+7. Your first 50 users
+Sophomores and juniors recruiting for finance and consulting at Stern and CAS. Reach them through: our own recruiting friends (about 10), posts in Stern finance and consulting club group chats, a short demo at a club meeting, and asking every tester to share it with 2 friends who are recruiting.
 
-## 2. Their workflow today, and with your product
-
-- **Today (before):**
-- **With your product (after):**
-
-## 3. Your core claim
-
-*One sentence a tester could prove wrong.*
-
-## 4. Why not just use a plain AI chat?
-
-*What your product does that pasting the problem into ChatGPT, Claude or Gemini does not.*
-
-## 5. Where a person checks the AI
-
-*The step where a person reviews or approves before anything is sent, spent, saved or published.*
-
-## 6. What one run costs
-
-*Run it ten times and divide. In your cube, compare the "On me" credit before and after.*
-
-- **Cost per run:** `$`
-- **How you measured it:**
-
-## 7. Your first 50 users
-
-*Where they are, and how you'd reach them.*
-
-## 8. Not building (yet)
-
--
--
--
-
-## 9. Riskiest assumption
-
-*The one thing that sinks the product if it's wrong. Test it first.*
+8. Not building (yet)
+Scraping LinkedIn (against its terms; we use the official export and pasted profiles)
+Sending emails automatically
+Finding email addresses through paid data services (Apollo, Hunter)
+9. Riskiest assumption
+Students' real bottleneck is writing personalized emails and keeping track of follow-ups, and they will trust the drafts enough to send them with only small edits. If testers rewrite most of every draft, or say their real problem is finding the right people, the email writer isn't the product.
