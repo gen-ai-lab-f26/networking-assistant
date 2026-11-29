@@ -12,7 +12,7 @@ Keep it to one page. Write it first, then update it when testing changes your mi
 ## 2. Their workflow today, and with your product
 
 - **Today (before):** Search LinkedIn for alumni, copy names into a spreadsheet (or don't), write each cold email from scratch or ask ChatGPT for a generic one, fix the details by hand, forget who replied and when to follow up, write thank-you notes from memory days later.
-- **With your product (after):** Import LinkedIn connections (CSV) or paste a profile. The app ranks who to contact first, drafts a short personalized email or LinkedIn note from the saved profile, flags any fact it can't back up, and keeps a list of who needs a follow-up or thank-you and when. The student edits and sends the email themselves.
+- **With your product (after):** Import LinkedIn connections (CSV) or paste a profile. The app ranks who to contact first, drafts a short personalized email or LinkedIn note from the saved profile, flags any fact it can't back up, and keeps a list of who needs a follow-up or thank-you and when. The student edits and sends the email themselves. When they email a tracked contact or put a coffee chat on their calendar, the app logs it automatically (Gmail and Google Calendar, read-only), so the tracker stays current without manual entry. Each student picks the fields they want to track per contact (for example title, hobby, how we met); after a coffee chat, the app suggests values from their notes and the student confirms them.
 
 ## 3. Your core claim
 
@@ -22,11 +22,13 @@ A recruiting student can go from a pasted LinkedIn profile to a cold email they 
 
 - **No made-up facts:** code checks every name, company, role and school in the draft against the saved profile. Anything that isn't there is flagged and blocked. A plain chatbot happily invents a shared club or the wrong job title.
 - **It remembers:** one tracker with every contact, status and follow-up date. A chat forgets after the conversation ends.
+- **It logs itself:** sent emails and calendar coffee chats with tracked contacts update the tracker automatically. With a chatbot, every update is copy and paste.
+- **Fields you choose:** each student decides what to remember about a person (hobby, title, hometown, club), and drafts use those details. A chatbot has no structured memory of the people you've met.
 - **Rules you can see:** who to contact first is ranked by simple, visible rules (NYU alum, same club, target role), not a black box.
 
 ## 5. Where a person checks the AI
 
-The student reviews and edits every draft before using it. The app only creates drafts: it never sends an email or LinkedIn message by itself. Any flagged fact must be fixed or removed by the student before the draft can be copied.
+The student reviews and edits every draft before using it. The app only creates drafts: it never sends an email or LinkedIn message by itself. Any flagged fact must be fixed or removed by the student before the draft can be copied. Field values the AI pulls from coffee chat notes stay "suggested" until the student confirms them, and any automatic log entry can be undone.
 
 ## 6. What one run costs
 
@@ -41,6 +43,7 @@ Sophomores and juniors recruiting for finance and consulting at Stern and CAS. R
 
 - Scraping LinkedIn (against its terms; we use the official export and pasted profiles)
 - Sending emails automatically
+- Reading any mail or calendar events beyond those with tracked contacts
 - Finding email addresses through paid data services (Apollo, Hunter)
 
 ## 9. Riskiest assumption
