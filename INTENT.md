@@ -12,7 +12,7 @@ Keep it to one page. Write it first, then update it when testing changes your mi
 ## 2. Their workflow today, and with your product
 
 - **Today (before):** Scroll LinkedIn and copy people into a sheet. Guess email formats or pay for a tool. Ask ChatGPT for a generic email, then fix wrong details by hand. Update the sheet after every email or chat, and often forget. Thank-yous and follow-ups go out late, or never.
-- **With your product (after):** Import the LinkedIn connections CSV or paste a profile. Look up the work email (Apollo) or paste one. Get a short, personalized draft that is fact-checked against the saved profile. Copy it, send it yourself, and the contact's status, dates and notes live in one tracker, with reminders for thank-yous and follow-ups.
+- **With your product (after):** Import the LinkedIn connections CSV or paste a profile. Look up the work email (Apollo) or paste one. Get a short, personalized draft that is fact-checked against the saved profile. Copy it, send it yourself, and the contact's status, dates and notes live in one tracker, with reminders for thank-yous and follow-ups. Each student picks the fields they want to track per contact (for example title, hobby, how we met); after a coffee chat, the app suggests values from their notes and the student confirms them.
 
 ## 3. Your core claim
 
@@ -21,9 +21,11 @@ A recruiting student can go from a pasted LinkedIn profile to an accurate, perso
 ## 4. Why not just use a plain AI chat?
 
 - **No made-up facts:** code checks every name, firm, role and school in the draft against the saved profile and blocks the draft on a mismatch. A plain chatbot can invent a title, a firm or a shared club.
-- **It remembers:** one tracker with every contact, status, custom field (hobby, club, hometown, how we met) and past chat notes. A chat forgets.
+- **It remembers:** one tracker with every contact, status and past chat notes. A chat forgets.
+- **Fields you choose:** each student decides what to remember about a person (hobby, title, hometown, club), and drafts use those details. A chatbot has no structured memory of the people you've met.
 - **Finds emails:** Apollo lookup fills in a work email; a chatbot can't look it up.
 - **Follow-ups:** built-in reminders: thank-you within 24 hours of a chat, follow-up after about 7 days with no reply.
+- **Rules you can see:** who to contact first is ranked by simple, visible rules (NYU alum, same club, target role), not a black box.
 
 ## 5. Where a person checks the AI
 
