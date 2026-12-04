@@ -4,16 +4,17 @@ Your agent reads this file first. Keep it short and current.
 
 ## Project
 
-- **What this builds:** [One or two sentences]
+- **What this builds:** A local web app for students recruiting for internships: a contact tracker, cold email drafts that are fact-checked against the saved profile, ranking by visible rules, and thank-you / follow-up reminders.
 - **Who it's for:** see `INTENT.md`
-- **Stack:** [For example: Python 3.12, one HTML page, the OpenRouter API]
+- **Stack:** Python 3 standard library only (no installs), one HTML page (`static/index.html`), the OpenRouter API. Data is saved as JSON in `data/`, which is never committed.
+- **Files:** `app.py` (server and API), `contacts.py` (tracker, LinkedIn CSV import, reminders), `factcheck.py` (no-AI fact check), `ranking.py` (who to contact first), `drafting.py` (AI prompt and call), `tests/check.py` (automated checks).
 - **Product Page:** `docs/index.md`, plain Markdown that GitHub Pages turns into the team's public page. Fill it only with facts from `INTENT.md` and `TEST_LOG.md`, and leave a [bracket] where the team has no answer yet.
 
 ## Commands
 
-- **Install:** `[For example: python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt]`
-- **Run:** `[For example: python app.py]`
-- **Check:** `[For example: python tests/check.py]`
+- **Install:** nothing to install. `cp .env.example .env` and add your OpenRouter key (only needed for AI drafts).
+- **Run:** `python3 app.py`, then open http://localhost:8000
+- **Check:** `python3 tests/check.py`
 
 ## Rules
 
