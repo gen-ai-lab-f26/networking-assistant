@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Networking Assistant</title>
+<style>
+  :root { --ink:#1d1d1f; --muted:#6b6b70; --line:#e3e3e6; --bg:#f7f7f8; --card:#fff;
+          --accent:#57068c; --bad:#b42318; --badbg:#fef3f2; --ok:#067647; --okbg:#ecfdf3; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 -apple-system, system-ui, sans-serif; color:var(--ink); background:var(--bg); }
+  header { display:flex; align-items:center; justify-content:space-between; padding:14px 20px; background:var(--card); border-bottom:1px solid var(--line); }
+  h1 { font-size:18px; margin:0; } h2 { font-size:15px; margin:0 0 10px; } h3 { font-size:14px; margin:16px 0 6px; }
+  main { display:grid; grid-template-columns: minmax(280px, 380px) 1fr; gap:16px; padding:16px; max-width:1200px; margin:0 auto; }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:16px; }
+  button { font:inherit; padding:6px 12px; border-radius:7px; border:1px solid var(--line); background:#fff; cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  input, textarea, select { font:inherit; width:100%; padding:7px 9px; border:1px solid var(--line); border-radius:7px; background:#fff; }
+  textarea { min-height:90px; resize:vertical; }
+  label { display:block; font-size:12px; color:var(--muted); margin:8px 0 3px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .row > * { flex:1; }
+  .muted { color:var(--muted); font-size:13px; }
+  ul.list { list-style:none; padding:0; margin:0; }
+  ul.list li { padding:8px; border-radius:7px; cursor:pointer; border:1px solid transparent; }
+  ul.list li:hover { background:var(--bg); } ul.list li.sel { border-color:var(--accent); }
+  .tag { display:inline-block; font-size:11px; padding:1px 7px; border-radius:10px; background:var(--bg); border:1px solid var(--line); margin:2px 3px 0 0; }
+  .tag.due { background:var(--badbg); color:var(--bad); border-color:#fecdca; }
+  .pts { float:right; font-weight:600; color:var(--accent); }
+  .flags { background:var(--badbg); color:var(--bad); border-radius:7px; padding:8px 10px; margin-top:8px; font-size:13px; }
+  .pass { background:var(--okbg); color:var(--ok); border-radius:7px; padding:8px 10px; margin-top:8px; font-size:13px; }
+  .msg { font-size:13px; margin-top:6px; }
+  details summary { cursor:pointer; font-weight:600; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Networking Assistant</h1>
+  <span class="muted">Drafts only. You send every email yourself.</span>
+</header>
+<main>
+  <section>
+    <div class="card">
+      <h2>Reminders</h2>
+      <ul class="list" id="reminders"></ul>
+    </div>
+    <div class="card">
+      <h2>Who to contact next</h2>
+      <p class="muted" style="margin-top:0">Ranked by rules you can see: NYU/Stern alum +3, same club +2, target role +2, has email +1.</p>
+      <ul class="list" id="ranked"></ul>
+    </div>
+    <div class="card">
+      <h2>Everyone</h2>
+      <ul class="list" id="everyone"></ul>
+    </div>
+  </section>
+
+  <section>
+    <div class="card" id="detail"><p class="muted">Pick a contact, or add one below.</p></div>
+
+    <div class="card">
+      <details>
+        <summary>Add a contact (paste a profile)</summary>
+        <div class="row"><div><label>First name</label><input id="n-first"></div><div><label>Last name</label><input id="n-last"></div></div>
+        <div class="row"><div><label>Company</label><input id="n-company"></div><div><label>Position</label><input id="n-position"></div></div>
+        <label>Email (if you have it)</label><input id="n-email">
+        <label>Profile text: paste their LinkedIn About, Experience and Education</label><textarea id="n-profile"></textarea>
+        <p><button class="primary" onclick="addContact()">Save contact</button></p>
+      </details>
+      <details style="margin-top:10px">
+        <summary>Import LinkedIn connections (CSV)</summary>
+        <p class="muted">LinkedIn → Settings → Data privacy → Get a copy of your data → Connections. Upload the Connections.csv file.</p>
+        <input type="file" id="csv" accept=".csv">
+        <p><button onclick="importCsv()">Import</button> <span id="import-msg" class="msg"></span></p>
+      </details>
+      <details style="margin-top:10px">
+        <summary>About me (used in drafts and ranking)</summary>
+        <label>Your name</label><input id="me-name">
+        <label>Your background: school, year, major, what you're recruiting for</label><textarea id="me-background"></textarea>
+        <label>Clubs (comma separated)</label><input id="me-clubs">
+        <label>Target roles or firms (comma separated)</label><input id="me-roles">
+        <label>Fields to track for each contact (comma separated)</label><input id="me-fields">
+        <p><button class="primary" onclick="saveMe()">Save</button> <span id="me-msg" class="msg"></span></p>
+      </details>
+    </div>
+  </section>
+</main>
+
+<script>
+let S = { me:{}, contacts:[], statuses:[] };
+let selected = null;
+let lastCheck = null;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const name = c => `${c.first_name} ${c.last_name}`.trim() || "(no name)";
+const label = s => s.replace("_", " ");
+const list = s => s.split(",").map(x => x.trim()).filter(Boolean);
+
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "Something went wrong");
+  return data;
+}
+
+function setState(s) { S = s; render(); }
+
+function render() {
+  const me = S.me;
+  $("me-name").value = me.name || ""; $("me-background").value = me.background || "";
+  $("me-clubs").value = (me.clubs || []).join(", "); $("me-roles").value = (me.target_roles || []).join(", ");
+  $("me-fields").value = (me.custom_fields || []).join(", ");
+
+  const due = S.contacts.flatMap(c => (c.reminders || []).map(r => ({c, r})));
+  $("reminders").innerHTML = due.length ? due.map(({c, r}) =>
+    `<li onclick="pick('${c.id}')"><b>${esc(name(c))}</b>: ${r.kind} <span class="tag ${r.overdue ? "due" : ""}">${r.overdue ? "overdue" : "due " + r.due.slice(5,16).replace("T"," ")}</span></li>`).join("")
+    : `<li class="muted">Nothing due. Nice.</li>`;
+
+  const ranked = S.contacts.filter(c => c.rank).sort((a, b) => b.rank.points - a.rank.points).slice(0, 10);
+  $("ranked").innerHTML = ranked.length ? ranked.map(c =>
+    `<li class="${c.id === selected ? "sel" : ""}" onclick="pick('${c.id}')"><span class="pts">${c.rank.points}</span><b>${esc(name(c))}</b><br>
+     <span class="muted">${esc(c.position)}${c.company ? " · " + esc(c.company) : ""}</span><br>
+     ${c.rank.reasons.map(r => `<span class="tag">${esc(r)}</span>`).join("")}</li>`).join("")
+    : `<li class="muted">No new contacts yet. Add one or import your LinkedIn CSV.</li>`;
+
+  $("everyone").innerHTML = S.contacts.map(c =>
+    `<li class="${c.id === selected ? "sel" : ""}" onclick="pick('${c.id}')">${esc(name(c))} <span class="tag">${label(c.status)}</span></li>`).join("")
+    || `<li class="muted">No contacts yet.</li>`;
+
+  renderDetail();
+}
+
+function renderDetail() {
+  const c = S.contacts.find(x => x.id === selected);
+  if (!c) { $("detail").innerHTML = `<p class="muted">Pick a contact, or add one below.</p>`; return; }
+  const fields = S.me.custom_fields || [];
+  $("detail").innerHTML = `
+    <h2>${esc(name(c))}</h2>
+    <div class="muted">${esc(c.position)}${c.company ? " · " + esc(c.company) : ""}${c.email ? " · " + esc(c.email) : ""}</div>
+    <h3>Status</h3>
+    <div class="row" style="justify-content:flex-start">
+      <select id="d-status" style="max-width:200px">${S.statuses.map(s => `<option ${s === c.status ? "selected" : ""} value="${s}">${label(s)}</option>`).join("")}</select>
+      <button onclick="setStatus()" style="flex:0 0 auto">Update</button>
+      ${(c.reminders || []).some(r => r.kind === "follow-up") ? `<button onclick="markFollowedUp()" style="flex:0 0 auto">I followed up</button>` : ""}
+    </div>
+    <h3>What you're tracking</h3>
+    ${fields.map(f => `<label>${esc(f)}</label><input data-field="${esc(f)}" value="${esc((c.custom || {})[f])}">`).join("") || `<p class="muted">Add fields under "About me".</p>`}
+    <label>Email</label><input id="d-email" value="${esc(c.email)}">
+    <label>Profile text (the fact check only trusts what's written here)</label><textarea id="d-profile">${esc(c.profile_text)}</textarea>
+    <p class="row" style="justify-content:flex-start"><button onclick="saveContact()" style="flex:0 0 auto">Save</button>
+      <button onclick="deleteContact()" style="flex:0 0 auto">Delete</button></p>
+    <h3>Cold email</h3>
+    <p class="row" style="justify-content:flex-start"><button class="primary" onclick="draft()" style="flex:0 0 auto">Draft with AI</button>
+      <span id="draft-msg" class="msg"></span></p>
+    <label>Subject</label><input id="d-subject">
+    <label>Body (edit freely, then check again)</label><textarea id="d-body" style="min-height:220px" oninput="lastCheck=null; showCheck()"></textarea>
+    <div id="check"></div>
+    <p class="row" style="justify-content:flex-start"><button onclick="recheck()" style="flex:0 0 auto">Check facts</button>
+      <button id="copy" onclick="copyDraft()" style="flex:0 0 auto" disabled>Copy draft</button></p>
+    <h3>Notes</h3>
+    ${(c.notes || []).map(n => `<p class="muted"><b>${n.at.slice(0,10)}</b> ${esc(n.text)}</p>`).join("")}
+    <textarea id="d-note" placeholder="Coffee chat notes, what they said, what to follow up on"></textarea>
+    <p><button onclick="addNote()">Add note</button></p>`;
+  showCheck();
+}
+
+function showCheck() {
+  const box = $("check"), copy = $("copy");
+  if (!box) return;
+  if (!lastCheck) { box.innerHTML = ""; copy.disabled = true; return; }
+  if (lastCheck.ok) {
+    box.innerHTML = `<div class="pass">Every name, company, school and year in this draft is in the saved profile or your background.</div>`;
+  } else {
+    box.innerHTML = `<div class="flags"><b>Can't back these up.</b> Fix or remove them, or add the fact to the profile if it's true:<ul>${
+      lastCheck.flags.map(f => `<li>"${esc(f.text)}" (not found: ${f.unsupported.map(esc).join(", ")})</li>`).join("")}</ul></div>`;
+  }
+  copy.disabled = !lastCheck.ok;
+}
+
+function pick(id) { selected = id; lastCheck = null; render(); window.scrollTo({top:0, behavior:"smooth"}); }
+
+async function saveMe() {
+  setState(await api("/api/me", { name:$("me-name").value, background:$("me-background").value,
+    clubs:list($("me-clubs").value), target_roles:list($("me-roles").value), custom_fields:list($("me-fields").value) }));
+  $("me-msg").textContent = "Saved.";
+}
+
+async function addContact() {
+  const s = await api("/api/contacts", { first_name:$("n-first").value, last_name:$("n-last").value,
+    company:$("n-company").value, position:$("n-position").value, email:$("n-email").value, profile_text:$("n-profile").value });
+  ["n-first","n-last","n-company","n-position","n-email","n-profile"].forEach(id => $(id).value = "");
+  selected = s.contacts[s.contacts.length - 1].id; setState(s);
+}
+
+async function importCsv() {
+  const file = $("csv").files[0];
+  if (!file) return;
+  try {
+    const s = await api("/api/import", { csv: await file.text() });
+    $("import-msg").textContent = `Added ${s.added}, skipped ${s.skipped} already saved.`; setState(s);
+  } catch (e) { $("import-msg").textContent = e.message; }
+}
+
+async function saveContact() {
+  const custom = {};
+  document.querySelectorAll("[data-field]").forEach(el => custom[el.dataset.field] = el.value);
+  setState(await api(`/api/contacts/${selected}`, { custom, email:$("d-email").value, profile_text:$("d-profile").value }));
+}
+
+async function deleteContact() {
+  if (!confirm("Delete this contact?")) return;
+  const s = await api(`/api/contacts/${selected}/delete`, {}); selected = null; setState(s);
+}
+
+async function setStatus() { setState(await api(`/api/contacts/${selected}/status`, { status:$("d-status").value })); }
+async function markFollowedUp() { setState(await api(`/api/contacts/${selected}/status`, { status:"sent", followed_up:true })); }
+
+async function addNote() {
+  const text = $("d-note").value.trim(); if (!text) return;
+  setState(await api(`/api/contacts/${selected}/note`, { text }));
+}
+
+async function draft() {
+  $("draft-msg").textContent = "Writing…";
+  try {
+    const d = await api(`/api/contacts/${selected}/draft`, {});
+    const subject = d.subject, body = d.body; lastCheck = d.check;
+    setState(await api("/api/state"));
+    $("d-subject").value = subject; $("d-body").value = body; showCheck();
+    $("draft-msg").textContent = `Drafted with ${d.model}.`;
+  } catch (e) { $("draft-msg").textContent = e.message; }
+}
+
+async function recheck() {
+  lastCheck = await api(`/api/contacts/${selected}/check`, { text: $("d-subject").value + "\n" + $("d-body").value });
+  showCheck();
+}
+
+async function copyDraft() {
+  await navigator.clipboard.writeText(`Subject: ${$("d-subject").value}\n\n${$("d-body").value}`);
+  $("copy").textContent = "Copied. Mark it sent once you send it.";
+}
+
+api("/api/state").then(setState);
+</script>
+</body>
+</html>
