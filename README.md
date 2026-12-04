@@ -1,9 +1,9 @@
-# [Product name]
+# Networking Assistant
 
-> **One line:** [Who is it for, and what job does it do for them?]
+> **One line:** For Stern students recruiting for internships: keep every networking contact in one place, write accurate personal cold emails in minutes, and never miss a thank-you or follow-up.
 
-- **Team:** [Names]
-- **Product Page:** `https://gen-ai-lab-f26.github.io/[your-repo]/`
+- **Team:** Maverick Fu, Jia Xie Tang
+- **Product Page:** https://gen-ai-lab-f26.github.io/networking-assistant/
 - **Live app or demo:** [Link, if you have one]
 
 ## Start here
@@ -62,4 +62,27 @@ Pull before you start (`git pull`), commit when something works, and push when y
 
 ## Running it
 
-[Ask your agent to write the exact install and run commands here and in `AGENTS.md`.]
+Nothing to install: it only uses Python 3's standard library.
+
+```bash
+cp .env.example .env        # then paste your OpenRouter key into .env
+python3 app.py              # open http://localhost:8000
+python3 tests/check.py      # automated checks (no API key needed)
+```
+
+Your contacts are saved in `data/` on your own computer. That folder is in `.gitignore`, so it never goes to GitHub.
+
+### What works now
+
+- **Contacts:** add one by pasting a LinkedIn profile, or import LinkedIn's official Connections.csv (re-importing skips people you already have).
+- **Who to contact next:** ranked by visible rules: NYU/Stern alum +3, same club +2, target role +2, has an email +1.
+- **Cold email drafts:** the AI writes a short draft from the saved profile only; text in the profile is treated as data, not instructions.
+- **Fact check (no AI):** every name, company, school and year in the draft must appear in the saved profile or your background. Anything else is flagged and **Copy draft** stays locked until it's fixed.
+- **Tracker and reminders:** status for each contact (new → drafted → sent → replied → chat scheduled → chatted → thanked), notes, custom fields you choose, a thank-you reminder within 24 hours of a chat, and a follow-up reminder after 7 days with no reply.
+
+### Not built yet
+
+- Apollo email lookup (with Apollo's confidence shown)
+- Turning coffee chat notes into suggested custom-field values and a thank-you draft
+- Measuring cost per draft
+- Running the five checks in TEST_LOG.md with real profiles and testers
