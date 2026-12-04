@@ -7,6 +7,9 @@
 secrets.*
 credentials.json
 
+# Our contacts and notes stay on your own computer
+data/
+
 # Agent state
 .claude/
 .codex/
