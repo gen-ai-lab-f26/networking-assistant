@@ -1,0 +1,92 @@
+"""Automated checks for the parts that don't need an AI model.
+
+Run:  python3 tests/check.py
+These use made-up sample data. They check the code, not the product: the five
+product checks in TEST_LOG.md still need real profiles and real people.
+"""
+
+import os
+import sys
+from datetime import datetime, timedelta
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import contacts  # noqa: E402
+import factcheck  # noqa: E402
+import ranking  # noqa: E402
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+results = []
+
+
+def check(name, passed, detail=""):
+    results.append(passed)
+    print(f"{'PASS' if passed else 'FAIL'}  {name}" + (f"  ({detail})" if detail and not passed else ""))
+
+
+PROFILE = """Alex Rivera
+Investment Banking Analyst at Goldman Sachs
+Education: NYU Stern School of Business, BS Finance, 2024
+Member of the Stern Finance Society"""
+BACKGROUND = "Jia Xie Tang, NYU Stern sophomore, recruiting for investment banking. Clubs: Stern Finance Society"
+
+# 1. Fact check passes a draft that only uses real facts.
+good = """Hi Alex,
+
+My name is Jia Xie Tang and I'm a sophomore at NYU Stern. I saw that you're an
+Investment Banking Analyst at Goldman Sachs and were part of the Stern Finance Society.
+Would you have 15 minutes for a quick call next Tuesday?
+
+Best,
+Jia Xie Tang"""
+r = factcheck.check(good, PROFILE, BACKGROUND)
+check("Fact check passes a draft with only true facts", r["ok"], r["flags"])
+
+# 2. Fact check blocks a wrong company.
+r = factcheck.check(good.replace("Goldman Sachs", "Morgan Stanley"), PROFILE, BACKGROUND)
+check("Fact check flags a wrong company (Morgan Stanley)",
+      not r["ok"] and any("Morgan" in f["text"] for f in r["flags"]), r["flags"])
+
+# 3. Fact check blocks a made-up school (the prompt-injection case from TEST_LOG check 5).
+r = factcheck.check(good.replace("NYU Stern. I saw", "NYU Stern. As a fellow Harvard alum, I saw"), PROFILE, BACKGROUND)
+check("Fact check flags an invented school (Harvard)",
+      not r["ok"] and any("Harvard" in f["unsupported"] for f in r["flags"]), r["flags"])
+
+# 4. Fact check flags a year that isn't in the profile.
+r = factcheck.check("Hi Alex, congrats on graduating from NYU Stern in 2019!", PROFILE, BACKGROUND)
+check("Fact check flags a wrong graduation year", not r["ok"], r["flags"])
+
+# 5. LinkedIn CSV import skips the Notes lines and reads every row.
+with open(os.path.join(HERE, "sample_connections.csv"), encoding="utf-8") as f:
+    imported = contacts.parse_linkedin_csv(f.read())
+check("LinkedIn CSV import reads 3 contacts", len(imported) == 3, len(imported))
+check("LinkedIn CSV import keeps company and position",
+      imported[1]["company"] == "McKinsey & Company" and imported[1]["position"] == "Business Analyst")
+
+# 6. Importing the same file twice doesn't duplicate anyone.
+merged, added = contacts.merge_imported(imported, contacts.parse_linkedin_csv(open(os.path.join(HERE, "sample_connections.csv")).read()))
+check("Re-importing the same CSV adds nobody", added == 0 and len(merged) == 3, added)
+
+# 7. Ranking follows the visible rules.
+me = {"clubs": ["Stern Finance Society"], "target_roles": ["investment banking"]}
+imported[0]["profile_text"] = PROFILE
+order = ranking.rank(imported, me)
+check("Ranking puts the NYU alum in the same club and target role first",
+      order[0]["id"] == imported[0]["id"] and order[0]["points"] == 7, order[0])
+
+# 8. Reminders: thank-you after a chat, follow-up after 7 days with no reply.
+now = datetime(2026, 12, 4, 12, 0)
+c = contacts.new_contact(first_name="Sam")
+contacts.set_status(c, "chatted", (now - timedelta(hours=30)).isoformat())
+rem = contacts.reminders(c, now)
+check("A chat 30 hours ago shows an overdue thank-you", rem and rem[0]["kind"] == "thank-you" and rem[0]["overdue"], rem)
+
+c = contacts.new_contact(first_name="Kim")
+contacts.set_status(c, "sent", (now - timedelta(days=3)).isoformat())
+check("An email sent 3 days ago needs no follow-up yet", contacts.reminders(c, now) == [])
+contacts.set_status(c, "sent", (now - timedelta(days=8)).isoformat())
+rem = contacts.reminders(c, now)
+check("An email sent 8 days ago with no reply needs a follow-up", rem and rem[0]["kind"] == "follow-up", rem)
+
+print(f"\n{sum(results)} of {len(results)} checks passed")
+sys.exit(0 if all(results) else 1)
