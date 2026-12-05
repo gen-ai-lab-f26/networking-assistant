@@ -65,7 +65,7 @@
   <section>
     <div class="card" id="start" hidden>
       <h2>Start here</h2>
-      <p class="muted" style="margin-top:0">1. Fill in <b>About me</b> below. 2. Add a contact by pasting their LinkedIn profile, or import your LinkedIn Connections.csv. 3. Pick someone and write a cold email.</p>
+      <p class="muted" style="margin-top:0">1. Finish the setup (or open <b>About me</b> below → Redo setup). 2. Add a contact by pasting their LinkedIn profile, or import your LinkedIn Connections.csv. 3. Pick someone and write a cold email.</p>
     </div>
     <div class="card" id="detail"><p class="muted">Pick a contact, or add one below.</p></div>
 
@@ -119,7 +119,8 @@
 const STATUSES = ["new", "drafted", "sent", "replied", "chat_scheduled", "chatted", "thanked"];
 const HOUR = 3600e3, DAY = 24 * HOUR;
 const THANK_YOU_WITHIN = 24 * HOUR, FOLLOW_UP_AFTER = 7 * DAY;
-const DEFAULT_ME = { name: "", background: "", clubs: [], target_roles: [], custom_fields: ["title", "how we met", "hobby"] };
+const DEFAULT_ME = { name: "", background: "", clubs: [], target_roles: [], custom_fields: ["title", "how we met", "hobby"],
+  onboarded: false, locations: [], resume_text: "", gpa: "", about_me: "" };
 
 const nowIso = () => new Date().toISOString();
 const uid = () => Math.random().toString(16).slice(2, 12);
@@ -231,7 +232,9 @@ function buildUserPrompt(c, me) {
   const profile = [`Name: ${fullName(c)}`, c.company && `Company: ${c.company}`, c.position && `Position: ${c.position}`, custom, c.profile_text]
     .filter(p => p && p.trim()).join("\n");
   const student = [me.name && `Name: ${me.name}`, me.background, me.clubs?.length && "Clubs: " + me.clubs.join(", "),
-    me.target_roles?.length && "Target roles: " + me.target_roles.join(", ")].filter(Boolean).join("\n");
+    me.target_roles?.length && "Target roles: " + me.target_roles.join(", "), me.locations?.length && "Locations: " + me.locations.join(", "),
+    me.gpa && "GPA: " + me.gpa, me.resume_text && "Resume:\n" + me.resume_text.slice(0, 4000),
+    me.about_me && "About me (written by the student's own AI chat):\n" + me.about_me.slice(0, 3000)].filter(Boolean).join("\n");
   return `Write a cold email to this person.\n\n<profile>\n${profile}\n</profile>\n\n<student>\n${student}\n</student>`;
 }
 function parseReply(text) {
@@ -251,7 +254,8 @@ async function callModel(c, me, key, model) {
   return parseReply(data.choices?.[0]?.message?.content || "");
 }
 function checkDraft(text, c, me) {
-  return factCheck(text, profileForCheck(c), [me.name, me.background, (me.clubs || []).join(" "), (me.target_roles || []).join(" ")].join("\n"));
+  return factCheck(text, profileForCheck(c), [me.name, me.background, (me.clubs || []).join(" "), (me.target_roles || []).join(" "),
+    (me.locations || []).join(" "), me.gpa && "GPA " + me.gpa, me.resume_text, me.about_me].filter(Boolean).join("\n"));
 }
 
 /* ============================================================
@@ -497,6 +501,15 @@ function runChecks() {
   check("An email sent 3 days ago needs no follow-up yet", reminders(c, now).length === 0, reminders(c, now));
   setStatus(c, "sent", new Date(now - 8 * DAY).toISOString()); rem = reminders(c, now);
   check("An email sent 8 days ago with no reply needs a follow-up", rem[0]?.kind === "follow-up", rem);
+  const STUDENT = { ...DEFAULT_ME, name: "Maverick Fu", target_roles: ["Investment Banking"], locations: ["New York"],
+    resume_text: "Summer Analyst, Lazard, 2026\nNYU Stern, BS Finance, 2028", gpa: "3.8", about_me: "I love marathon running." };
+  const up = buildUserPrompt(newContact({ first_name: "Jane" }), STUDENT);
+  check("The draft prompt includes the setup answers (roles, location, resume, GPA, AI profile)",
+    ["Investment Banking", "New York", "Lazard", "GPA: 3.8", "marathon"].every(w => up.includes(w)), up);
+  r = checkDraft("Hi Jane, I'm a Stern student who interned at Lazard this summer.", { first_name: "Jane", profile_text: ATTACK }, STUDENT);
+  check("Fact check accepts the student's own resume facts (Lazard)", r.ok, r.flags);
+  r = checkDraft("Hi Jane, I'm a Stern student who interned at Evercore this summer.", { first_name: "Jane", profile_text: ATTACK }, STUDENT);
+  check("Fact check still flags experience not in the resume (Evercore)", !r.ok, r.flags);
   const passed = out.filter(l => l.startsWith("PASS")).length;
   return out.join("\n") + `\n\n${passed} of ${out.length} checks passed`;
 }
@@ -504,5 +517,6 @@ if (new URLSearchParams(location.search).has("test")) { $("tests-card").hidden =
 
 render();
 </script>
+<script src="onboarding.js"></script>
 </body>
 </html>
