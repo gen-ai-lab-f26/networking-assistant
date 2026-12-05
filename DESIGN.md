@@ -10,10 +10,10 @@ The website should feel like a polished student-built product with a clear NYU i
 | `--accent` | `#57068C` | `#C99BFF` | Links, active tab, points (light violet keeps AA on dark) |
 | `--accent-soft` | `#F3EBFA` | `#2A1A3D` | Chips, hovers, talking points |
 | `--flame` | `#F5A623` | same | Torch, "chatted" nodes, button glow |
-| `--bg` / `--card` | `#FAF8FC` / `#FFF` | `#120A1A` / `#1C1226` | Page and cards |
+| `--bg` / `--card` | `#FFF` / `#FFF` | `#120A1A` / `#1C1226` | Page and cards |
 | `--ink` / `--muted` | `#1E1428` / `#5E5668` | `#F4EEFA` / `#B9AEC6` | Text (both pass WCAG AA on their cards) |
 
-Dark mode follows the system setting. The ☾/☀ button overrides it and remembers the choice.
+The page is white by default with NYU Violet card frames (`--frame`). Dark mode is opt-in with the ☾/☀ button, which remembers the choice.
 
 ## Type
 
