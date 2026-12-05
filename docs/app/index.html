@@ -465,7 +465,7 @@ function score(c, me) {
   return [reasons.reduce((n, r) => n + POINTS[r][0], 0), reasons.map(r => POINTS[r][1])];
 }
 function rank(contacts, me) {
-  return contacts.map((c, i) => ({ c, i })).filter(({ c }) => c.status === "new")
+  return contacts.map((c, i) => ({ c, i })).filter(({ c }) => c.status === "new" && !c.skipped && !c.saved)
     .map(({ c, i }) => { const [points, reasons] = score(c, me); return { id: c.id, points, reasons, i }; })
     .sort((a, b) => b.points - a.points || a.i - b.i);
 }
@@ -989,6 +989,7 @@ if ("IntersectionObserver" in window) {
 } else document.querySelectorAll(".reveal").forEach(el => el.classList.add("in"));
 </script>
 <script src="onboarding.js"></script>
+<script src="suggest.js"></script>
 <script>
 /* The Bobcat guides the setup: waves hello, then cheers you on. */
 const _obRender = obRender;
