@@ -3,17 +3,21 @@
    - Search links: LinkedIn people searches built from the setup answers
      (e.g. NYU Stern + Investment Banking + New York). The student
      browses LinkedIn themselves and adds people they find.
-   - "Download connections" opens LinkedIn's own export page (other
-     sites can't download it for them). Since Dec 2026 the file has only
-     names and profile links, so each person goes into a "fill in" queue:
-     open their profile, copy it, paste it here. Read in this browser only.
+   - One paste, many people: the student opens a LinkedIn search (or their
+     Connections page), presses Cmd+A, Cmd+C, and pastes the whole page
+     here. parsePeoplePaste() pulls out every person on it (name, headline,
+     location) with plain rules, so ~10 people come in per paste. We never
+     fetch LinkedIn ourselves: the student copies what's on their screen.
+   - An old Connections.csv/.zip can still be attached; names-only people
+     from it wait in a "fill in" queue. Read in this browser only.
    - The top 3 filled-in people by the visible rules are shown as cards:
      a one-line "who they are" and short tags, from saved info, no AI.
    - Draft opens the draft. Save keeps them for later. Skip hides them.
      Either way the next person fills the spot, so there are always 3.
    Loaded after onboarding.js; uses S, $, esc, rank, pick, update, etc.
    ============================================================ */
-const LI_EXPORT_URL = "https://www.linkedin.com/mypreferences/d/download-my-data";
+const LI_ALUMNI_URL = "https://www.linkedin.com/school/nyu-stern-school-of-business/people/";
+const LI_CONNECTIONS_URL = "https://www.linkedin.com/mynetwork/invite-connect/connections/";
 const WHO_COUNT = 3;
 const FIELDS = [
   ["Investment banking", /investment bank|\bibd\b|m&a|mergers|capital markets|leveraged finance|restructuring|goldman|morgan stanley|evercore|lazard|centerview|moelis|jpmorgan|j\.p\. morgan/],
@@ -80,6 +84,61 @@ function headlineOf(text, c) {
   return lines.slice(i + 1, i + 6).find(l => l.length >= 6 && l.length <= 120 && !junk.test(l)) || "";
 }
 
+/* ---------- One paste, many people ----------
+   Reads the text of a LinkedIn page the student copied (search results, the
+   NYU alumni page, or their Connections page). Each person is found from
+   "View Jane Doe's profile" or "Member's name" lines, or, failing those, a
+   name line followed by a job headline. Returns [{first_name, last_name,
+   position, company, headline, location}]. */
+const PASTE_JUNK = /^(•|·)?\s*(1st|2nd|3rd\+?|3rd)\b|degree connection|^(connect|message|follow|following|pending|save|more|view|send|withdraw|remove connection|premium|verified|status is|member’s occupation|member's occupation|member’s name|member's name|connected on|mutual connection|followers?|he\/him|she\/her|they\/them|open to work|hiring|provides services|current:|past:|summary:|skills:|.*shared connection|.*other mutual)/i;
+const HEADLINE_WORDS = /\b(at|@|analyst|associate|intern|manager|director|vp|vice president|partner|founder|engineer|consultant|student|candidate|banker|trader|investor|principal|lead|head|officer|ceo|cfo|coo|president|specialist|advisor|recruit|stern|nyu|university|\|)\b/i;
+const looksLikeName = l => l.length <= 45 && !/\d|@|\||:/.test(l) && /^[A-Z][\p{L}'’.\-]*( [A-Z(][\p{L}'’.\-)]*){1,3}$/u.test(l) && !HEADLINE_WORDS.test(l) && !PASTE_JUNK.test(l);
+const looksLikePlace = l => l.length <= 60 && /(,|\barea\b|metropolitan|new york|london|san francisco|boston|chicago|hong kong|remote|united states)/i.test(l) && !/\bat\b|\|/.test(l);
+function splitHeadline(h) {
+  const m = h.match(/^(.*?)\s+(?:at|@)\s+(.+?)(?:\s*[|•·,]\s.*)?$/i);
+  if (m) return [m[1].trim(), m[2].trim()];
+  return [h.split(/\s*[|•]\s*/)[0].trim(), ""];
+}
+function parsePeoplePaste(text) {
+  const lines = String(text || "").replace(/\r/g, "").split("\n").map(l => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+  const anchors = [];
+  lines.forEach((l, i) => {
+    let m = l.match(/^View (.+?)[’']s? profile$/i);
+    if (m) { anchors.push([i, m[1].trim()]); return; }
+    if (/^member[’']s name$/i.test(l) && lines[i + 1]) anchors.push([i + 1, lines[i + 1]]);
+  });
+  if (!anchors.length) lines.forEach((l, i) => {
+    if (!looksLikeName(l)) return;
+    const next = lines.slice(i + 1, i + 5).find(x => !PASTE_JUNK.test(x) && x !== l);
+    if (next && HEADLINE_WORDS.test(next) && !looksLikeName(next)) anchors.push([i, l]);
+  });
+  const seen = new Set(), people = [];
+  for (const [i, rawName] of anchors) {
+    const name = rawName.replace(/\s*\(.*?\)\s*/g, " ").replace(/,.*$/, "").trim();
+    const key = name.toLowerCase();
+    if (!name || seen.has(key) || !/\s/.test(name)) continue;
+    seen.add(key);
+    const after = lines.slice(i + 1, i + 9).filter(x => !PASTE_JUNK.test(x) && x.toLowerCase() !== key && !x.toLowerCase().startsWith("view " + key));
+    const headline = after.find(x => !looksLikePlace(x) && x.length >= 3) || "";
+    const location = after.slice(after.indexOf(headline) + 1, after.indexOf(headline) + 3).find(looksLikePlace) || "";
+    const [position, company] = headline ? splitHeadline(headline) : ["", ""];
+    const parts = name.split(" ");
+    people.push({ first_name: parts[0], last_name: parts.slice(1).join(" "), position, company, headline, location });
+  }
+  return people;
+}
+function addFromPaste() {
+  const box = $("li-paste"), say = t => { if ($("li-msg")) $("li-msg").textContent = t; };
+  const found = parsePeoplePaste(box.value);
+  if (!found.length) { say("We couldn't find any people in that. Copy the whole results page (Cmd+A, then Cmd+C) and paste again."); return; }
+  const contacts = found.map(p => newContact({ first_name: p.first_name, last_name: p.last_name, position: p.position, company: p.company,
+    profile_text: [p.headline, p.location].filter(Boolean).join("\n") }));
+  const [merged, added] = mergeImported(S.contacts, contacts);
+  S.contacts = merged; update();
+  say(`Found ${found.length} people, added ${added}${found.length - added ? ` (${found.length - added} already saved)` : ""}.`);
+  if (added) celebrate(`${added} people added from one paste.`, added >= 5);
+}
+
 /* ---------- Actions ---------- */
 const byId = id => S.contacts.find(c => c.id === id);
 function whoDraft(id) { pick(id); setTab("draft"); $("detail").scrollIntoView({ behavior: RM ? "auto" : "smooth" }); }
@@ -132,31 +191,33 @@ async function liAttach(file) {
 /* ---------- Rendering ---------- */
 function renderLinkedinCard() {
   const card = $("li-card"); if (!card) return;
-  const info = S.me.linkedin_imported;
   const links = searchLinks().map(l => `<a class="btn" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>`).join("");
-  const attach = `<label class="btn" for="li-file">Attach the file</label><input type="file" id="li-file" accept=".zip,.csv" hidden onchange="liAttach(this.files[0])">`;
+  const info = S.me.linkedin_imported;
   card.innerHTML = `
-    <div class="card-head"><h2>Find people to contact</h2></div>
+    <div class="card-head"><h2>Find people to contact</h2><span class="muted">about 1 minute per page of people</span></div>
     <div class="li-cols">
       <div>
-        <h3>Search LinkedIn for alumni</h3>
-        <p class="muted">Built from your setup. Opens LinkedIn in a new tab; you browse it yourself.</p>
-        <div class="row li-links">${links}</div>
-        <p class="muted" style="margin-bottom:0">Found someone? <a href="#" onclick="openSheet('d-add');return false">Add them</a> and paste their profile.</p>
+        <ol class="li-steps">
+          <li><b>Open a search.</b> Built from your setup:</li>
+        </ol>
+        <div class="row li-links">${links}
+          <a class="btn" href="${LI_ALUMNI_URL}" target="_blank" rel="noopener">NYU Stern alumni page ↗</a>
+          <a class="btn" href="${LI_CONNECTIONS_URL}" target="_blank" rel="noopener">My connections ↗</a></div>
+        <ol class="li-steps" start="2">
+          <li>On the results, press <b>Cmd+A</b> then <b>Cmd+C</b> (Ctrl on Windows) to copy the whole page.</li>
+          <li><b>Paste it here.</b> We add everyone on the page and rank them for you.</li>
+        </ol>
       </div>
       <div>
-        <h3>People you already know</h3>
-        ${info ? `<p class="msg"><b>✓ ${info.count} connections in</b> from your file on ${new Date(info.at).toLocaleDateString()}.</p>
-          <div class="row"><a class="btn ghost" href="${LI_EXPORT_URL}" target="_blank" rel="noopener">Download a newer copy ↗</a>${attach}</div>`
-        : `<ol class="li-steps">
-            <li><b>Click Download connections.</b> LinkedIn's "Download my data" page opens.</li>
-            <li>Choose <b>Download larger data archive</b> (it includes connections) and click <b>Request archive</b>. LinkedIn emails you a link; it can take up to a day.</li>
-            <li><b>Attach the .zip</b> here, or drop it on this box.</li>
-          </ol>
-          <div class="row"><a class="btn primary" href="${LI_EXPORT_URL}" target="_blank" rel="noopener">Download connections ↗</a>${attach}
-            <button class="ghost" onclick="loadSample()">Try 3 sample contacts</button></div>`}
+        <label for="li-paste" style="margin-top:0">Paste the LinkedIn page</label>
+        <textarea id="li-paste" placeholder="Paste the whole results page here" style="min-height:120px"></textarea>
+        <div class="row" style="margin-top:var(--s2)"><button class="primary" onclick="addFromPaste()">Add everyone</button>
+          <button class="ghost" onclick="loadSample()">Try 3 sample contacts</button></div>
         <p id="li-msg" class="msg"></p>
-        <p class="muted" style="font-size:13px;margin-bottom:0">Since Dec 2026 LinkedIn's file has only names and profile links, no companies, titles or emails. You'll fill people in by pasting their profile. Read in this browser, never uploaded.</p>
+        <p class="muted" style="font-size:13px;margin-bottom:0">We only read what you paste, in this browser. We never log in to or download from LinkedIn.
+          ${info ? `${info.count} people came from a connections file on ${new Date(info.at).toLocaleDateString()}.` : ""}
+          Have an old Connections.csv? <label for="li-file" style="display:inline;font-size:13px;color:var(--accent);cursor:pointer;text-decoration:underline;margin:0">Attach it</label>.
+          <input type="file" id="li-file" accept=".zip,.csv" hidden onchange="liAttach(this.files[0])"></p>
       </div>
     </div>`;
 }
@@ -192,14 +253,14 @@ function renderWho() {
   const fill = toFill();
   $("ranked").innerHTML = top.length ? top.map(whoCard).join("")
     + (top.length < WHO_COUNT ? `<li class="empty">${fill.length ? "Fill in more people below to get a full 3." : "That's everyone left to suggest. Search LinkedIn or add people."}</li>` : "")
-    : `<li class="empty">${fill.length ? "Fill in a few people below and your top 3 shows up here." : S.contacts.length ? "No one new to suggest. Search LinkedIn, add people, or undo a skip below." : "Search LinkedIn or bring in your connections to get your top 3."}</li>`;
+    : `<li class="empty">${fill.length ? "Fill in a few people below and your top 3 shows up here." : S.contacts.length ? "No one new to suggest. Search LinkedIn, add people, or undo a skip below." : "Paste a LinkedIn search page above to get your top 3."}</li>`;
   top.forEach(r => whoSeen.add(r.id));
 
   const saved = S.contacts.filter(c => c.saved), skipped = S.contacts.filter(c => c.skipped);
   const row = (c, btns) => `<li><span class="avatar">${esc(initials(c))}</span><span class="li-main"><b>${esc(nameOf(c))}</b><span class="li-sub">${esc(describe(c))}</span></span>
     <span class="tag st-${c.status}">${label(c.status)}</span>${btns}</li>`;
   $("who-more").innerHTML =
-    (fill.length ? `<h3>Fill in · ${fill.length} waiting</h3><p class="muted" style="margin:0 0 var(--s2)">LinkedIn's file only has names. Paste a profile and they join the ranking.</p>
+    (fill.length ? `<h3>Fill in · ${fill.length} waiting</h3><p class="muted" style="margin:0 0 var(--s2)">We only have their names. Paste their profile and they join the ranking.</p>
       <ul class="list who-small">${fill.slice(0, 3).map(fillRow).join("")}</ul>${fill.length > 3 ? `<p class="muted">${fill.length - 3} more after these.</p>` : ""}` : "")
     + (saved.length ? `<h3>Saved for later · ${saved.length}</h3><ul class="list who-small">${saved.map(c => row(c,
       `<button onclick="whoDraft('${c.id}')">Draft</button><button class="ghost" onclick="whoUnsave('${c.id}')" aria-label="Remove ${esc(nameOf(c))} from saved">Remove</button>`)).join("")}</ul>` : "")
@@ -227,7 +288,7 @@ function renderWho() {
     .li-cols { display:grid; grid-template-columns:1fr 1fr; gap:var(--s5); }
     @media (max-width:900px) { .li-cols { grid-template-columns:1fr; } }
     .li-cols h3 { margin:0 0 var(--s1); font-size:15px; } .li-cols p { margin-top:0; }
-    .li-links { gap:var(--s2); margin-bottom:var(--s2); } .li-links .btn { font-size:13px; padding:6px 12px; }
+    .li-links { gap:var(--s2); margin-bottom:var(--s2); } .li-links .btn { font-size:13px; padding:6px 12px; white-space:normal; max-width:100%; text-align:left; }
     .who-small li.fill { align-items:flex-start; } .fill textarea { margin-top:var(--s1); min-height:54px; }`;
   document.head.appendChild(css);
 
@@ -283,6 +344,16 @@ function renderWho() {
     let fromZip = [];
     try { fromZip = parseLinkedinCsv(await csvFromZip(zip.buffer)); } catch (e) { fromZip = [String(e.message)]; }
     check("LinkedIn's .zip is opened in the browser and Connections.csv read", fromZip[0]?.company === "Goldman Sachs", fromZip);
+    const SEARCH = "Search results\nJane Doe\nView Jane Doe’s profile\n• 2nd\n2nd degree connection\nInvestment Banking Analyst at Evercore | NYU Stern '24\nNew York, NY\nConnect\nTom Lee\nView Tom Lee’s profile\n• 3rd+\nAssociate at Blackstone\nGreater New York City Area\n12 mutual connections\nMessage\nJane Doe\nView Jane Doe’s profile\n• 2nd\nInvestment Banking Analyst at Evercore | NYU Stern '24";
+    let ppl = parsePeoplePaste(SEARCH);
+    check("One paste of LinkedIn search results finds each person once, with title, company and city",
+      ppl.length === 2 && ppl[0].last_name === "Doe" && ppl[0].position === "Investment Banking Analyst" && ppl[0].company === "Evercore"
+      && ppl[0].location === "New York, NY" && ppl[1].company === "Blackstone", ppl);
+    ppl = parsePeoplePaste("My Network\nMember’s name\nPriya Shah\nMember’s occupation\nBusiness Analyst at McKinsey & Company\nConnected on December 1, 2026\nMessage\nMember’s name\nJordan Lee\nMember’s occupation\nProduct Manager at Google\nConnected on November 3, 2026");
+    check("One paste of the Connections page reads every connection", ppl.length === 2 && ppl[0].company === "McKinsey & Company" && ppl[1].position === "Product Manager", ppl);
+    ppl = parsePeoplePaste("Alumni\nMaria Gomez\n· 2nd\nVice President at JPMorgan Chase\nKevin Wu\n· 3rd\nNYU Stern MBA Candidate");
+    check("Plain name-then-headline pages work too (the alumni page)", ppl.length === 2 && ppl[0].company === "JPMorgan Chase" && ppl[1].headline === "NYU Stern MBA Candidate", ppl);
+    check("Text with no people adds no one", parsePeoplePaste("Hello world\nThis is not a LinkedIn page").length === 0);
     const t = $("tests"), m = t.textContent.match(/(\d+) of (\d+) checks passed$/);
     const passed = out.filter(l => l.startsWith("PASS")).length;
     t.textContent = t.textContent.replace(/\n\n\d+ of \d+ checks passed$/, "") + "\n" + out.join("\n")
