@@ -10,6 +10,9 @@
    Every draft still goes through the fact check before it can be copied.
    Loaded after the main script; uses SYSTEM_PROMPT, buildUserPrompt, store, KEY.
    ============================================================ */
+/* The team's shared AI (a Cloudflare Worker that holds our OpenRouter key; see
+   shared-ai/worker.js). Empty = not set up, so we go straight to the free AI below. */
+const SHARED_AI_URL = "https://na-ai.jx2884.workers.dev";
 const WEBLLM_URL = "https://esm.run/@mlc-ai/web-llm@0.2.89";
 const LOCAL_MODEL = "Qwen2.5-1.5B-Instruct-q4f16_1-MLC";
 let localEngine = null, localEnginePromise = null, localStatus = () => {};
@@ -86,10 +89,25 @@ function fixRoles(body, c, me) {
   return b.trim();
 }
 
+async function writeShared(system, user, onStatus) {
+  onStatus("Writing your email…");
+  const r = await fetch(SHARED_AI_URL, { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ system, user }), signal: AbortSignal.timeout(30000) });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok || !data.text) throw new Error(data.error || `Shared AI error ${r.status}`);
+  return data.text;
+}
+
 /* One call for the page: returns { subject, body, by }. */
 async function writeEmail(c, me, onStatus) {
-  const engine = await pickEngine();
   const user = buildUserPrompt(c, me) + toneLine(me);
+  if (SHARED_AI_URL && !store.get(KEY + "-key")) {
+    try {
+      let [subject, body] = parseAnyReply(await writeShared(SYSTEM_PROMPT, user + rolesLine(c, me), onStatus));
+      if (body) return { subject, body: fixRoles(body, c, me), by: "the app's AI" };
+    } catch (e) { onStatus("The quick AI is busy, so we'll use the free one on your computer…"); }
+  }
+  const engine = await pickEngine();
   if (engine === "openrouter") {
     const model = store.get(KEY + "-model") || DEFAULT_MODEL;
     onStatus("Writing your email…");
