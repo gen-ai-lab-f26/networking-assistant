@@ -3,113 +3,382 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Networking Assistant</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 128'%3E%3Cpath fill='%23F5A623' d='M32 6C44 22 50 34 46 46C43 55 37 58 32 58S21 55 18 46C14 34 22 26 26 16C28 24 31 26 33 24C35 18 33 12 32 6Z'/%3E%3Cpath fill='%2357068C' d='M16 58H48L44 70H20ZM22 70H42L36 122Q32 126 28 122Z'/%3E%3C/svg%3E">
 <style>
-  :root { --ink:#1d1d1f; --muted:#6b6b70; --line:#e3e3e6; --bg:#f7f7f8; --card:#fff;
-          --accent:#57068c; --bad:#b42318; --badbg:#fef3f2; --ok:#067647; --okbg:#ecfdf3; }
-  * { box-sizing: border-box; }
-  body { margin:0; font:15px/1.45 -apple-system, system-ui, sans-serif; color:var(--ink); background:var(--bg); }
-  header { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:14px 20px; background:var(--card); border-bottom:1px solid var(--line); }
-  h1 { font-size:18px; margin:0; } h2 { font-size:15px; margin:0 0 10px; } h3 { font-size:14px; margin:16px 0 6px; }
+  /* ============================================================
+     Design tokens. See DESIGN.md in the repo for the full system.
+     ============================================================ */
+  :root {
+    --violet:#57068c; --uv:#8900e1; --flame:#f5a623; --flame-hi:#ffe08a;
+    --bg:#faf8fc; --card:#ffffff; --ink:#1e1428; --muted:#5e5668; --line:#e7e1ee;
+    --accent:#57068c; --accent-fill:#57068c; --accent-soft:#f3ebfa; --on-accent:#fff;
+    --bad:#b42318; --badbg:#fef3f2; --ok:#067647; --okbg:#ecfdf3;
+    --shadow:0 1px 2px rgba(30,20,40,.06), 0 4px 16px rgba(87,6,140,.06);
+    --shadow-lift:0 2px 4px rgba(30,20,40,.08), 0 12px 32px rgba(87,6,140,.14);
+    --r-sm:10px; --r:16px; --r-pill:999px;
+    --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px;
+    --font-display: "New York", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, system-ui, sans-serif;
+    --fast:160ms; --base:240ms; --slow:360ms;
+    --ease:cubic-bezier(.2,.8,.2,1); --spring:cubic-bezier(.34,1.56,.64,1);
+  }
+  [data-theme="dark"] {
+    --bg:#120a1a; --card:#1c1226; --ink:#f4eefa; --muted:#b9aec6; --line:#2f2340;
+    --accent:#c99bff; --accent-fill:#8900e1; --accent-soft:#2a1a3d;
+    --bad:#fda29b; --badbg:#3a1418; --ok:#75e0a7; --okbg:#0e2a1c;
+    --shadow:0 1px 2px rgba(0,0,0,.4); --shadow-lift:0 8px 28px rgba(137,0,225,.28);
+  }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; font:16px/1.5 var(--font-ui); color:var(--ink); background:var(--bg); -webkit-font-smoothing:antialiased;
+         transition:background var(--base) var(--ease), color var(--base) var(--ease); }
+  h1, h2, .display { font-family:var(--font-display); letter-spacing:-.01em; }
+  h1 { font-size:clamp(32px, 6vw, 52px); line-height:1.05; margin:0 0 var(--s3); }
+  h2 { font-size:20px; margin:0 0 var(--s3); }
+  h3 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:var(--s5) 0 var(--s2); }
   a { color:var(--accent); }
-  main { display:grid; grid-template-columns: minmax(260px, 380px) 1fr; gap:16px; padding:16px; max-width:1200px; margin:0 auto; }
-  @media (max-width: 800px) { main { grid-template-columns: 1fr; padding:12px; } }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:16px; }
-  button { font:inherit; padding:6px 12px; border-radius:7px; border:1px solid var(--line); background:#fff; cursor:pointer; color:var(--ink); }
-  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .skip { position:absolute; left:-999px; } .skip:focus { left:var(--s3); top:var(--s3); z-index:50; background:var(--card); padding:var(--s2); }
+  :focus-visible { outline:3px solid var(--uv); outline-offset:2px; border-radius:6px; }
+  [hidden] { display:none !important; }
+
+  /* Header */
+  .top { position:sticky; top:0; z-index:20; display:flex; align-items:center; justify-content:space-between; gap:var(--s3);
+         padding:var(--s3) var(--s4); background:color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter:blur(10px);
+         border-bottom:1px solid var(--line); }
+  .brand { display:flex; align-items:center; gap:var(--s2); text-decoration:none; color:var(--ink); font:700 15px/1.1 var(--font-display); }
+  .brand .torch { width:16px; height:32px; }
+  .top nav { display:flex; gap:var(--s1); align-items:center; }
+  @media (max-width:520px) { .top .hide-sm { display:none; } }
+
+  /* Buttons and inputs */
+  button, .btn { font:inherit; font-size:14px; font-weight:600; padding:9px 16px; border-radius:var(--r-pill); border:1px solid var(--line);
+    background:var(--card); color:var(--ink); cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; gap:6px;
+    transition:transform var(--fast) var(--ease), box-shadow var(--base) var(--ease), background var(--fast), border-color var(--fast); }
+  button:hover:not(:disabled), .btn:hover { border-color:var(--accent); transform:translateY(-1px); }
+  button:active:not(:disabled) { transform:translateY(0) scale(.98); }
+  button.primary, .btn.primary { background:var(--accent-fill); color:var(--on-accent); border-color:var(--accent-fill); }
+  button.primary:hover:not(:disabled), .btn.primary:hover { animation:glow 420ms var(--ease) forwards; }
+  @keyframes glow { to { box-shadow:0 0 0 4px color-mix(in srgb, var(--flame) 35%, transparent), 0 6px 22px color-mix(in srgb, var(--flame) 45%, transparent); } }
+  button.ghost, .btn.ghost { background:transparent; border-color:transparent; }
+  button.ghost:hover, .btn.ghost:hover { background:var(--accent-soft); border-color:transparent; }
+  button.big, .btn.big { font-size:17px; padding:14px 26px; }
   button:disabled { opacity:.45; cursor:not-allowed; }
-  input, textarea, select { font:inherit; width:100%; padding:7px 9px; border:1px solid var(--line); border-radius:7px; background:#fff; color:var(--ink); }
-  textarea { min-height:90px; resize:vertical; }
-  label { display:block; font-size:12px; color:var(--muted); margin:8px 0 3px; }
-  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  input, textarea, select { font:inherit; font-size:15px; width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:var(--r-sm);
+    background:var(--card); color:var(--ink); transition:border-color var(--fast), box-shadow var(--fast); }
+  input:focus, textarea:focus { outline:none; border-color:var(--uv); box-shadow:0 0 0 3px color-mix(in srgb, var(--uv) 22%, transparent); }
+  textarea { min-height:96px; resize:vertical; }
+  label { display:block; font-size:13px; font-weight:600; color:var(--muted); margin:var(--s3) 0 var(--s1); }
+  .row { display:flex; gap:var(--s2); flex-wrap:wrap; align-items:center; }
   .row > * { flex:1 1 140px; }
-  .row > button, .row > .msg { flex:0 0 auto; }
-  .muted { color:var(--muted); font-size:13px; }
+  .row > button, .row > .btn, .row > .msg { flex:0 0 auto; }
+  .muted { color:var(--muted); font-size:14px; }
+  .msg { font-size:14px; color:var(--muted); }
+  .note { background:var(--accent-soft); border-radius:var(--r-sm); padding:var(--s2) var(--s3); font-size:14px; }
+
+  /* Layout */
+  main { max-width:1180px; margin:0 auto; padding:var(--s4); }
+  .grid { display:grid; gap:var(--s4); }
+  @media (min-width:900px) { .grid { grid-template-columns:minmax(300px, 400px) 1fr; align-items:start; } .grid > .col:last-child { position:sticky; top:76px; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:var(--s4) var(--s5); margin-bottom:var(--s4); box-shadow:var(--shadow);
+          transition:transform var(--base) var(--ease), box-shadow var(--base) var(--ease); }
+  .card.lift:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); }
+  .card-head { display:flex; align-items:baseline; justify-content:space-between; gap:var(--s2); }
+  .card-head h2 { margin-bottom:var(--s2); }
+
+  /* Lists */
   ul.list { list-style:none; padding:0; margin:0; }
-  ul.list li { padding:8px; border-radius:7px; cursor:pointer; border:1px solid transparent; }
-  ul.list li:hover { background:var(--bg); } ul.list li.sel { border-color:var(--accent); }
-  .tag { display:inline-block; font-size:11px; padding:1px 7px; border-radius:10px; background:var(--bg); border:1px solid var(--line); margin:2px 3px 0 0; }
-  .tag.due { background:var(--badbg); color:var(--bad); border-color:#fecdca; }
-  .pts { float:right; font-weight:600; color:var(--accent); }
-  .flags { background:var(--badbg); color:var(--bad); border-radius:7px; padding:8px 10px; margin-top:8px; font-size:13px; }
-  .pass { background:var(--okbg); color:var(--ok); border-radius:7px; padding:8px 10px; margin-top:8px; font-size:13px; }
-  .msg { font-size:13px; }
-  details summary { cursor:pointer; font-weight:600; }
-  .note { background:var(--bg); border-radius:7px; padding:8px 10px; font-size:13px; color:var(--muted); }
+  ul.list li { padding:var(--s2) var(--s3); margin:0 calc(-1 * var(--s3)); border-radius:var(--r-sm); cursor:pointer; border:1px solid transparent;
+               display:flex; align-items:center; gap:var(--s3); transition:background var(--fast), transform var(--fast) var(--ease); }
+  ul.list li:hover { background:var(--accent-soft); transform:translateX(2px); }
+  ul.list li.sel { border-color:var(--accent); background:var(--accent-soft); }
+  ul.list li.empty { cursor:default; color:var(--muted); } ul.list li.empty:hover { background:none; transform:none; }
+  .li-main { flex:1; min-width:0; } .li-main b { display:block; } .li-sub { font-size:13px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .avatar { flex:0 0 auto; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; font:700 13px var(--font-ui);
+            color:var(--on-accent); background:linear-gradient(135deg, var(--violet), var(--uv)); }
+  .avatar.lg { width:56px; height:56px; font-size:19px; }
+  .tag { display:inline-block; font-size:12px; font-weight:600; padding:2px 9px; border-radius:var(--r-pill); background:var(--accent-soft); color:var(--accent); margin:3px 4px 0 0; }
+  .tag.due { background:var(--badbg); color:var(--bad); }
+  .tag.st-sent, .tag.st-replied { background:#e0f2fe; color:#075985; } [data-theme="dark"] .tag.st-sent, [data-theme="dark"] .tag.st-replied { background:#0c2a3d; color:#7dd3fc; }
+  .tag.st-chat_scheduled, .tag.st-chatted, .tag.st-thanked { background:var(--okbg); color:var(--ok); }
+  .pts { flex:0 0 auto; font:700 18px var(--font-display); color:var(--accent); min-width:28px; text-align:right; }
+  .flags { background:var(--badbg); color:var(--bad); border-radius:var(--r-sm); padding:var(--s3); margin-top:var(--s2); font-size:14px; animation:shake 300ms var(--ease); }
+  .pass { background:var(--okbg); color:var(--ok); border-radius:var(--r-sm); padding:var(--s3); margin-top:var(--s2); font-size:14px; animation:rise var(--base) var(--ease); }
+  .flags ul { margin:var(--s1) 0 0; padding-left:20px; }
+  @keyframes shake { 25% { transform:translateX(-4px); } 75% { transform:translateX(4px); } }
+  details { border-top:1px solid var(--line); padding:var(--s3) 0; } details:first-of-type { border-top:0; }
+  details summary { cursor:pointer; font-weight:700; list-style:none; display:flex; justify-content:space-between; }
+  details summary::after { content:"+"; color:var(--accent); font-weight:700; transition:transform var(--base) var(--ease); }
+  details[open] summary::after { transform:rotate(45deg); }
   #tests { white-space:pre-wrap; font:13px/1.5 ui-monospace, monospace; }
+
+  /* Landing */
+  .hero { position:relative; display:grid; gap:var(--s5); align-items:center; padding:var(--s6) 0 var(--s5); overflow:hidden; }
+  @media (min-width:800px) { .hero { grid-template-columns:1.3fr 1fr; padding:var(--s7) 0; } }
+  .hero .lede { font-size:19px; color:var(--muted); max-width:30em; margin:0 0 var(--s5); }
+  .hero .fine { font-size:13px; color:var(--muted); margin-top:var(--s3); }
+  .eyebrow { display:inline-block; font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--accent);
+             background:var(--accent-soft); padding:4px 10px; border-radius:var(--r-pill); margin-bottom:var(--s4); }
+  .hero-art { position:relative; display:grid; place-items:center; min-height:280px; }
+  .hero-art > span { grid-area:1 / 1; display:grid; place-items:center; }
+  .hero-art .arch { width:min(260px, 70vw); color:var(--accent); opacity:.18; }
+  .hero-art .torch { width:96px; height:192px; position:relative; filter:drop-shadow(0 0 24px color-mix(in srgb, var(--flame) 55%, transparent)); }
+  .features { display:grid; gap:var(--s4); margin-bottom:var(--s6); }
+  @media (min-width:700px) { .features { grid-template-columns:repeat(3, 1fr); } }
+  .features .card { margin:0; } .features .ico { font-size:22px; width:44px; height:44px; display:grid; place-items:center; border-radius:12px; background:var(--accent-soft); margin-bottom:var(--s3); }
+  .features h2 { font-size:19px; margin-bottom:var(--s1); } .features p { margin:0; color:var(--muted); font-size:15px; }
+
+  /* Dashboard */
+  .welcome { display:flex; align-items:center; justify-content:space-between; gap:var(--s3); flex-wrap:wrap; margin:var(--s2) 0 var(--s4); }
+  .welcome h1 { font-size:clamp(26px, 4vw, 34px); margin:0; }
+  .stats { display:grid; grid-template-columns:repeat(2, 1fr); gap:var(--s3); margin-bottom:var(--s4); }
+  @media (min-width:900px) { .stats { grid-template-columns:repeat(4, 1fr); } }
+  .stat { margin:0; padding:var(--s4); display:flex; align-items:center; gap:var(--s3); }
+  .stat .num { font:700 28px/1 var(--font-display); } .stat .lbl { font-size:13px; color:var(--muted); }
+  .stat .torch { width:22px; height:44px; flex:0 0 auto; }
+  .meter { height:6px; border-radius:3px; background:var(--line); margin-top:6px; overflow:hidden; }
+  .meter i { display:block; height:100%; background:linear-gradient(90deg, var(--uv), var(--flame)); border-radius:3px; transition:width var(--slow) var(--ease); }
+
+  /* Connection map */
+  .map { width:100%; max-width:340px; display:block; margin:0 auto; }
+  .map .ring { fill:none; stroke:var(--line); stroke-dasharray:3 5; }
+  .map line { stroke:color-mix(in srgb, var(--uv) 35%, transparent); stroke-width:1.2; }
+  .map .node { cursor:pointer; transform-box:fill-box; transform-origin:center; transition:transform var(--fast) var(--spring); }
+  .map .node:hover, .map .node:focus-visible { transform:scale(1.5); outline:none; }
+  .map .node.pop { animation:pop 420ms var(--spring) both; animation-delay:var(--d, 0ms); }
+  .map .node circle { stroke:var(--card); stroke-width:2; }
+  .map .s-0 circle { fill:#b9aec6; } .map .s-1 circle { fill:var(--uv); } .map .s-2 circle { fill:var(--flame); }
+  .map .node.sel circle { stroke:var(--ink); stroke-width:2.5; }
+  .map .you { fill:var(--accent-fill); } .map .you-t { fill:var(--on-accent); font:700 11px var(--font-ui); text-anchor:middle; }
+  .legend { display:flex; gap:var(--s3); justify-content:center; flex-wrap:wrap; font-size:12px; color:var(--muted); margin-top:var(--s2); }
+  .legend i { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:4px; vertical-align:middle; }
+  @keyframes pop { from { transform:scale(0); opacity:0; } to { transform:scale(1); opacity:1; } }
+
+  /* Contact detail */
+  .d-head { display:flex; gap:var(--s3); align-items:center; }
+  .d-head h2 { margin:0; font-size:24px; }
+  .steps { display:flex; gap:0; list-style:none; padding:0; margin:var(--s4) 0 var(--s2); overflow-x:auto; scrollbar-width:none; }
+  .steps li { flex:1 0 auto; }
+  .steps button { width:100%; border-radius:0; border-width:1px 0 1px 1px; font-size:13px; padding:8px 10px; justify-content:center; background:var(--card); color:var(--muted); }
+  .steps li:first-child button { border-radius:var(--r-pill) 0 0 var(--r-pill); }
+  .steps li:last-child button { border-radius:0 var(--r-pill) var(--r-pill) 0; border-right-width:1px; }
+  .steps button.done { background:var(--accent-soft); color:var(--accent); }
+  .steps button.now { background:var(--accent-fill); color:var(--on-accent); border-color:var(--accent-fill); }
+  .steps button:hover:not(:disabled) { transform:none; }
+  .tabs { display:flex; gap:var(--s1); border-bottom:1px solid var(--line); margin:var(--s4) 0 0; }
+  .tabs button { border:0; border-radius:0; background:none; padding:10px 14px; color:var(--muted); border-bottom:2px solid transparent; margin-bottom:-1px; }
+  .tabs button[aria-selected="true"] { color:var(--accent); border-bottom-color:var(--accent); }
+  .tabs button:hover:not(:disabled) { transform:none; color:var(--ink); }
+  .panel { animation:rise var(--base) var(--ease); }
+  .ground { list-style:none; padding:0; margin:var(--s3) 0 0; display:grid; gap:var(--s2); }
+  .ground li { display:flex; gap:var(--s2); align-items:flex-start; font-size:14px; padding:var(--s2) var(--s3); border-radius:var(--r-sm); background:var(--accent-soft); }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:var(--r-pill); padding:3px; gap:2px; }
+  .seg button { border:0; padding:6px 14px; font-size:13px; background:none; color:var(--muted); }
+  .seg button[aria-pressed="true"] { background:var(--accent-fill); color:var(--on-accent); }
+  .seg button:hover:not(:disabled) { transform:none; }
+  .timeline { list-style:none; padding:0; margin:var(--s3) 0; border-left:2px solid var(--line); }
+  .timeline li { position:relative; padding:0 0 var(--s3) var(--s4); font-size:14px; }
+  .timeline li::before { content:""; position:absolute; left:-6px; top:6px; width:10px; height:10px; border-radius:50%; background:var(--uv); }
+  .timeline li.n::before { background:var(--flame); }
+  .timeline time { display:block; font-size:12px; color:var(--muted); }
+  .empty-state { text-align:center; padding:var(--s5) var(--s3); }
+  .empty-state .bobcat { width:96px; height:96px; }
+  .empty-state .arch { width:140px; color:var(--accent); opacity:.25; }
+  .empty-state p { margin:var(--s2) auto var(--s4); max-width:22em; color:var(--muted); }
+
+  /* Sheet (settings drawer) */
+  .sheet { position:fixed; inset:0; z-index:30; background:rgba(18,10,26,.45); backdrop-filter:blur(3px); animation:fade var(--base) var(--ease); }
+  .sheet-panel { position:absolute; right:0; top:0; bottom:0; width:min(460px, 100%); background:var(--card); padding:var(--s5); overflow:auto;
+                 box-shadow:-12px 0 40px rgba(0,0,0,.2); animation:slide-in var(--slow) var(--ease); }
+  @media (max-width:600px) { .sheet-panel { top:auto; height:88vh; border-radius:var(--r) var(--r) 0 0; animation-name:slide-up; } }
+  @keyframes fade { from { opacity:0; } }
+  @keyframes slide-in { from { transform:translateX(40px); opacity:0; } }
+  @keyframes slide-up { from { transform:translateY(40px); opacity:0; } }
+  @keyframes rise { from { transform:translateY(8px); opacity:0; } }
+  .enter { animation:rise var(--slow) var(--ease); }
+
+  /* Reveal on scroll */
+  .reveal { opacity:0; transform:translateY(14px); transition:opacity var(--slow) var(--ease), transform var(--slow) var(--ease); }
+  .reveal.in { opacity:1; transform:none; }
+
+  /* Torch */
+  .torch .cup, .torch .handle { fill:var(--accent-fill); } .torch .band { stroke:var(--flame); stroke-width:3; }
+  .torch .f1 { fill:var(--flame); } .torch .f2 { fill:var(--flame-hi); }
+  .torch .lvl { transform-box:fill-box; transform-origin:50% 100%; transition:transform var(--slow) var(--spring), opacity var(--slow); }
+  .torch .flame { transform-box:fill-box; transform-origin:50% 100%; }
+  .torch.lit .flame, .loader .flame { animation:flicker 1.4s ease-in-out infinite; }
+  .torch.off .flame { filter:grayscale(1); }
+  @keyframes flicker { 0%,100% { transform:scale(1,1) skewX(0); } 25% { transform:scale(.96,1.05) skewX(-2deg); } 50% { transform:scale(1.03,.97) skewX(1.5deg); } 75% { transform:scale(.98,1.03) skewX(-1deg); } }
+  .loader { width:10px; height:20px; vertical-align:-4px; }
+
+  /* Bobcat */
+  .bobcat .fur { fill:var(--uv); } .bobcat .ear-in { fill:#f6c5e0; } .bobcat .muzzle { fill:#fff; }
+  .bobcat .eye { fill:#1e1428; } .bobcat .line { stroke:#1e1428; stroke-width:2.2; fill:none; stroke-linecap:round; }
+  .bobcat .whisk { stroke:#fff; stroke-width:1.4; stroke-linecap:round; opacity:.8; }
+  .bobcat .tuft { stroke:#1e1428; stroke-width:2.5; stroke-linecap:round; }
+  .bobcat .paw { transform-box:fill-box; transform-origin:30% 90%; animation:wave 900ms ease-in-out 2; }
+  .bobcat.happy { animation:hop 500ms var(--spring); }
+  .bobcat .zz { fill:var(--muted); font:700 12px var(--font-ui); animation:zz 2.4s ease-in-out infinite; }
+  @keyframes wave { 0%,100% { transform:rotate(0); } 25% { transform:rotate(-18deg); } 75% { transform:rotate(14deg); } }
+  @keyframes hop { 40% { transform:translateY(-8px) rotate(-4deg); } }
+  @keyframes zz { 0% { opacity:0; transform:translateY(4px); } 50% { opacity:1; } 100% { opacity:0; transform:translateY(-8px); } }
+
+  /* Toast + confetti */
+  #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:40; pointer-events:none; }
+  .toast { display:flex; align-items:center; gap:var(--s2); background:var(--ink); color:var(--bg); padding:8px 18px 8px 8px; border-radius:var(--r-pill);
+           font-weight:600; box-shadow:var(--shadow-lift); animation:toast 2600ms var(--ease) forwards; }
+  .toast .bobcat { width:40px; height:40px; }
+  @keyframes toast { 0% { opacity:0; transform:translateY(16px) scale(.9); } 10%,85% { opacity:1; transform:none; } 100% { opacity:0; transform:translateY(8px); } }
+  .confetti { position:fixed; z-index:39; width:8px; height:12px; border-radius:2px; pointer-events:none; animation:burst 1100ms cubic-bezier(.15,.7,.3,1) forwards; }
+  @keyframes burst { to { transform:translate(var(--x), var(--y)) rotate(var(--r)); opacity:0; } }
+
+  /* Onboarding dialog (from onboarding.js) restyled */
+  #ob { background:rgba(18,10,26,.5) !important; backdrop-filter:blur(4px); z-index:35 !important; }
+  #ob .card { animation:rise var(--slow) var(--ease); padding:var(--s5); }
+  #ob .chip:has(input:checked) { background:var(--accent-soft); border-color:var(--accent); color:var(--accent); }
+  .ob-guide { display:flex; align-items:center; gap:var(--s3); margin-bottom:var(--s3); }
+  .ob-guide .bobcat { width:56px; height:56px; flex:0 0 auto; }
+  .ob-guide p { margin:0; font-weight:600; background:var(--accent-soft); padding:var(--s2) var(--s3); border-radius:var(--r) var(--r) var(--r) 4px; }
+
+  /* Setup card (from onboarding.js) restyled */
+  #setup-card { border-radius:var(--r); margin-bottom:var(--s4); }
+  #setup-card.todo { border:2px solid var(--accent); }
+  #setup-card h2 .muted { font-family:var(--font-ui); font-size:14px; }
+  .setup-step { border-radius:var(--r-sm) !important; transition:transform var(--fast) var(--ease); }
+  .setup-step:hover { transform:translateY(-2px); }
+  .setup-step.done { border-color:color-mix(in srgb, var(--ok) 35%, transparent) !important; }
+  #setup-card .row > .msg { flex:1 1 220px; min-width:0; }
+  @media (max-width:1000px) { .setup-steps { grid-template-columns:1fr !important; } }
+  .setup-num { background:var(--accent-fill) !important; color:var(--on-accent) !important; }
+  .setup-step.done .setup-num { background:var(--ok) !important; color:var(--card) !important; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
+    .reveal { opacity:1; transform:none; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <h1>Networking Assistant</h1>
-  <span class="muted">Drafts only: you send every email yourself. Your contacts stay in this browser. <a href="../">About this project</a></span>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="brand" href="./" aria-label="Networking Assistant, home"><span id="brand-torch"></span><span>Networking<br>Assistant</span></a>
+  <nav aria-label="Main">
+    <button class="ghost hide-sm" onclick="openSheet('d-add')">+ Contact</button>
+    <button class="ghost" id="theme-btn" onclick="toggleTheme()" aria-label="Switch to dark mode">☾</button>
+    <button class="ghost" onclick="openSheet()">Settings</button>
+    <a class="btn ghost hide-sm" href="../">About</a>
+  </nav>
 </header>
-<main>
-  <section>
+
+<main id="main">
+  <!-- Landing: first visit only -->
+  <section id="landing" hidden>
+    <div class="hero">
+      <div>
+        <span class="eyebrow">For NYU students</span>
+        <h1>Light the way to your next coffee chat.</h1>
+        <p class="lede">Know who to email, send drafts with no made-up facts, and never miss a follow-up.</p>
+        <button class="primary big" onclick="startSetup()">Get started · 2 min</button>
+        <p class="fine">No sign-up. Everything stays in this browser.</p>
+      </div>
+      <div class="hero-art" aria-hidden="true"><span id="hero-arch"></span><span id="hero-torch"></span></div>
+    </div>
+    <div class="features">
+      <div class="card lift reveal"><div class="ico">🎯</div><h2>Who to reach first</h2><p>Alumni, same clubs and your target roles rise to the top.</p></div>
+      <div class="card lift reveal"><div class="ico">✍️</div><h2>Drafts that can't lie</h2><p>Every name, school and year is checked against the real profile.</p></div>
+      <div class="card lift reveal"><div class="ico">⏰</div><h2>Follow-ups on time</h2><p>Thank-yous within 24 hours. Nudges after 7 quiet days.</p></div>
+    </div>
+  </section>
+
+  <!-- Dashboard -->
+  <div id="app" hidden>
     <div class="card" id="tests-card" hidden><h2>Code checks</h2><div id="tests"></div></div>
-    <div class="card">
-      <h2>Reminders</h2>
-      <ul class="list" id="reminders"></ul>
+    <div class="welcome">
+      <h1 id="hello">Your network</h1>
+      <div class="row">
+        <button onclick="openSheet('d-add')">+ Add contact</button>
+        <button onclick="openSheet('d-import')">Import LinkedIn</button>
+        <button class="primary" id="qa-draft" onclick="draftTopPick()">Draft for top pick</button>
+      </div>
     </div>
-    <div class="card">
-      <h2>Who to contact next</h2>
-      <p class="muted" style="margin-top:0">Ranked by rules you can see: NYU/Stern alum +3, same club +2, target role +2, has email +1.</p>
-      <ul class="list" id="ranked"></ul>
-    </div>
-    <div class="card">
-      <h2>Everyone</h2>
-      <ul class="list" id="everyone"></ul>
-    </div>
-  </section>
+    <div id="setup-slot"></div>
+    <section class="stats" id="stats" aria-label="Your progress"></section>
 
-  <section>
-    <div class="card" id="start" hidden>
-      <h2>Start here</h2>
-      <p class="muted" style="margin-top:0">1. Finish the 3 setup steps at the top of the page. 2. Add a contact by pasting their LinkedIn profile, or import your LinkedIn Connections.csv. 3. Pick someone and write a cold email.</p>
+    <div class="grid">
+      <div class="col">
+        <div class="card" id="start" hidden></div>
+        <div class="card">
+          <div class="card-head"><h2>Up next</h2><span class="muted" id="due-count"></span></div>
+          <ul class="list" id="reminders"></ul>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Who to contact next</h2></div>
+          <p class="muted" style="margin:0 0 var(--s2)">NYU alum +3 · same club +2 · target role +2 · has email +1</p>
+          <ul class="list" id="ranked"></ul>
+        </div>
+        <div class="card" id="map-card">
+          <div class="card-head"><h2>Your network map</h2><span class="muted" id="map-count"></span></div>
+          <div id="map"></div>
+          <div class="legend"><span><i style="background:#b9aec6"></i>Not contacted</span><span><i style="background:var(--uv)"></i>Emailed</span><span><i style="background:var(--flame)"></i>Chatted</span></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Everyone</h2><span class="muted" id="all-count"></span></div>
+          <input id="filter" type="search" placeholder="Search name or company" aria-label="Search contacts" oninput="renderEveryone()" style="margin-bottom:var(--s2)">
+          <ul class="list" id="everyone"></ul>
+        </div>
+      </div>
+      <div class="col">
+        <div class="card" id="detail"></div>
+      </div>
     </div>
-    <div class="card" id="detail"><p class="muted">Pick a contact, or add one below.</p></div>
-
-    <div class="card">
-      <details id="d-add">
-        <summary>Add a contact (paste a profile)</summary>
-        <div class="row"><div><label>First name</label><input id="n-first"></div><div><label>Last name</label><input id="n-last"></div></div>
-        <div class="row"><div><label>Company</label><input id="n-company"></div><div><label>Position</label><input id="n-position"></div></div>
-        <label>Email (if you have it)</label><input id="n-email">
-        <label>Profile text: paste their LinkedIn About, Experience and Education</label><textarea id="n-profile"></textarea>
-        <p><button class="primary" onclick="addContact()">Save contact</button></p>
-      </details>
-      <details style="margin-top:10px">
-        <summary>Import LinkedIn connections (CSV)</summary>
-        <p class="muted">LinkedIn → Settings → Data privacy → Get a copy of your data → Connections. Upload the Connections.csv file. It's read in your browser and never uploaded anywhere.</p>
-        <input type="file" id="csv" accept=".csv">
-        <p class="row"><button onclick="importCsv()">Import</button> <span id="import-msg" class="msg"></span></p>
-      </details>
-      <details style="margin-top:10px" id="d-me">
-        <summary>About me (used in drafts and ranking)</summary>
-        <label>Your name</label><input id="me-name">
-        <label>Your background: school, year, major, what you're recruiting for</label><textarea id="me-background"></textarea>
-        <label>Clubs (comma separated)</label><input id="me-clubs">
-        <label>Target roles or firms (comma separated)</label><input id="me-roles">
-        <label>Fields to track for each contact (comma separated)</label><input id="me-fields">
-        <p class="row"><button class="primary" onclick="saveMe()">Save</button> <span id="me-msg" class="msg"></span></p>
-      </details>
-      <details style="margin-top:10px">
-        <summary>AI drafting settings</summary>
-        <p class="muted">To draft with AI, paste your own <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">OpenRouter key</a>. It's saved only in this browser and sent only to OpenRouter. No key? Use <b>Copy prompt</b> on a contact, paste it into any AI chat, and paste the reply back: the fact check still works.</p>
-        <label>OpenRouter key</label><input id="ai-key" type="password" autocomplete="off" placeholder="sk-or-v1-...">
-        <label>Model</label><input id="ai-model" placeholder="openai/gpt-4o-mini">
-        <p class="row"><button onclick="saveAi()">Save</button> <button onclick="forgetKey()">Forget key</button> <span id="ai-msg" class="msg"></span></p>
-      </details>
-      <details style="margin-top:10px">
-        <summary>Back up or move your data</summary>
-        <p class="muted">Everything is stored in this browser only. Clearing your browser data deletes it, so download a backup now and then.</p>
-        <p class="row"><button onclick="exportData()">Download backup</button></p>
-        <label>Restore from a backup file</label><input type="file" id="restore" accept=".json">
-        <p class="row"><button onclick="restoreData()">Restore</button> <span id="restore-msg" class="msg"></span></p>
-      </details>
-    </div>
-  </section>
+  </div>
 </main>
+
+<!-- Settings drawer -->
+<div class="sheet" id="sheet" hidden onclick="if(event.target===this) closeSheet()">
+  <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <div class="card-head"><h2 id="sheet-title">Settings</h2><button class="ghost" id="sheet-close" onclick="closeSheet()" aria-label="Close settings">✕</button></div>
+    <details id="d-add">
+      <summary>Add a contact</summary>
+      <div class="row"><div><label for="n-first">First name</label><input id="n-first"></div><div><label for="n-last">Last name</label><input id="n-last"></div></div>
+      <div class="row"><div><label for="n-company">Company</label><input id="n-company"></div><div><label for="n-position">Position</label><input id="n-position"></div></div>
+      <label for="n-email">Email (if you have it)</label><input id="n-email">
+      <label for="n-profile">Paste their LinkedIn About, Experience and Education</label><textarea id="n-profile"></textarea>
+      <p><button class="primary" onclick="addContact()">Save contact</button></p>
+    </details>
+    <details id="d-import">
+      <summary>Import LinkedIn connections</summary>
+      <p class="muted">LinkedIn → Settings → Data privacy → Get a copy of your data → Connections. Read here, never uploaded.</p>
+      <input type="file" id="csv" accept=".csv" aria-label="Connections.csv file">
+      <p class="row"><button onclick="importCsv()">Import</button> <button class="ghost" onclick="loadSample()">Try 3 sample contacts</button> <span id="import-msg" class="msg"></span></p>
+    </details>
+    <details id="d-me">
+      <summary>About me</summary>
+      <label for="me-name">Your name</label><input id="me-name">
+      <label for="me-background">Background: school, year, major, goals</label><textarea id="me-background"></textarea>
+      <label for="me-clubs">Clubs (comma separated)</label><input id="me-clubs">
+      <label for="me-roles">Target roles or firms (comma separated)</label><input id="me-roles">
+      <label for="me-fields">Fields to track per contact (comma separated)</label><input id="me-fields">
+      <p class="row"><button class="primary" onclick="saveMe()">Save</button> <span id="me-msg" class="msg"></span></p>
+    </details>
+    <details id="d-ai">
+      <summary>AI drafting</summary>
+      <p class="muted">Paste your own <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">OpenRouter key</a>. It stays in this browser. No key? Use <b>Copy prompt</b> with any AI chat.</p>
+      <label for="ai-key">OpenRouter key</label><input id="ai-key" type="password" autocomplete="off" placeholder="sk-or-v1-...">
+      <label for="ai-model">Model</label><input id="ai-model" placeholder="openai/gpt-4o-mini">
+      <p class="row"><button onclick="saveAi()">Save</button> <button class="ghost" onclick="forgetKey()">Forget key</button> <span id="ai-msg" class="msg"></span></p>
+    </details>
+    <details id="d-backup">
+      <summary>Back up or move your data</summary>
+      <p class="muted">Clearing browser data deletes everything. Download a backup now and then.</p>
+      <p class="row"><button onclick="exportData()">Download backup</button></p>
+      <label for="restore">Restore from a backup file</label><input type="file" id="restore" accept=".json">
+      <p class="row"><button onclick="restoreData()">Restore</button> <span id="restore-msg" class="msg"></span></p>
+    </details>
+  </div>
+</div>
+<div id="toast" aria-live="polite"></div>
 
 <script src="factcheck.js"></script>
 <script>
@@ -247,7 +516,7 @@ async function callModel(c, me, key, model) {
   const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
     headers: { "Authorization": `Bearer ${key}`, "Content-Type": "application/json", "X-Title": "Networking Assistant (class project)" },
-    body: JSON.stringify({ model, temperature: 0.4, messages: [{ role: "system", content: SYSTEM_PROMPT }, { role: "user", content: buildUserPrompt(c, me) }] }),
+    body: JSON.stringify({ model, temperature: 0.4, messages: [{ role: "system", content: SYSTEM_PROMPT }, { role: "user", content: buildUserPrompt(c, me) + toneLine(me) }] }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(`OpenRouter error ${res.status}: ${data.error?.message || "request failed"}`);
@@ -273,16 +542,82 @@ try { const saved = JSON.parse(store.get(KEY) || "null"); if (saved) S = { me: {
 const save = () => store.set(KEY, JSON.stringify(S));
 
 /* ============================================================
+   Art: torch, Bobcat (our own drawing), Washington Square Arch line-art.
+   ============================================================ */
+const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function torch(cls = "", lvl = 4) {
+  const s = 0.55 + lvl * 0.1125, o = lvl ? 0.45 + lvl * 0.1375 : 0.35;
+  return `<svg class="torch ${cls}" viewBox="0 0 64 128" aria-hidden="true">
+    <g class="lvl" style="transform:scale(${s});opacity:${o}"><g class="flame">
+      <path class="f1" d="M32 6C44 22 50 34 46 46C43 55 37 58 32 58S21 55 18 46C14 34 22 26 26 16C28 24 31 26 33 24C35 18 33 12 32 6Z"/>
+      <path class="f2" d="M32 26C38 34 40 41 38 47C36 52 34 54 32 54C29 54 26 51 26 46C26 40 30 36 32 26Z"/></g></g>
+    <path class="cup" d="M16 58H48L44 70H20Z"/><path class="handle" d="M22 70H42L36 122Q32 126 28 122Z"/><path class="band" d="M25 82H39"/></svg>`;
+}
+function bobcat(mood = "") {
+  const eyes = mood === "sleepy" ? `<path class="line" d="M33 54q5 5 10 0M57 54q5 5 10 0"/>`
+    : mood === "happy" || mood === "wave" ? `<path class="line" d="M33 56q5-7 10 0M57 56q5-7 10 0"/>`
+    : `<circle class="eye" cx="38" cy="54" r="4.5"/><circle class="eye" cx="62" cy="54" r="4.5"/>`;
+  const paw = mood === "wave" ? `<g class="paw"><path class="fur" d="M84 92q4-22 8-30q6-4 8 2q-2 12-8 30z"/><path class="line" d="M93 64v-4M97 65v-4" style="stroke-width:1.6"/></g>` : "";
+  const zz = mood === "sleepy" ? `<text class="zz" x="78" y="22">z</text><text class="zz" x="86" y="12" style="animation-delay:.8s">z</text>` : "";
+  return `<svg class="bobcat ${mood}" viewBox="0 0 104 100" aria-hidden="true">
+    <path class="fur" d="M20 40L27 8L46 30ZM80 40L73 8L54 30Z"/><path class="ear-in" d="M26 32L29 16L39 29ZM74 32L71 16L61 29Z"/>
+    <path class="tuft" d="M27 8L26 1M73 8L74 1"/>
+    <path class="fur" d="M16 58Q14 80 32 86L50 91L68 86Q86 80 84 58Q84 28 50 28Q16 28 16 58Z"/>
+    <path class="fur" d="M17 64L8 70L18 72L12 78L22 78M83 64L92 70L82 72L88 78L78 78"/>
+    <ellipse class="muzzle" cx="50" cy="71" rx="16" ry="11"/>${eyes}
+    <path class="eye" d="M45 64H55L50 69Z"/><path class="line" d="M50 69q-4 5-8 2M50 69q4 5 8 2"/>
+    <path class="whisk" d="M28 68H8M28 72L10 76M72 68H92M72 72L90 76"/>${paw}${zz}</svg>`;
+}
+const ARCH = `<svg class="arch" viewBox="0 0 200 220" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+  <path d="M20 210V40H180V210M20 40V24H180V40M14 24H186M28 52H172M60 210V118A40 40 0 0 1 140 118V210M70 210V120A30 30 0 0 1 130 120V210
+  M34 70V200M166 70V200M44 70V200M156 70V200M5 214H195M90 34H110"/></svg>`;
+
+/* ============================================================
+   Progress: streak and torch level, from what the student actually did.
+   ============================================================ */
+const dayKey = d => new Date(d).toLocaleDateString("en-CA");
+function activity() {
+  const at = [];
+  for (const c of S.contacts) {
+    (c.history || []).forEach(h => at.push(h.at));
+    (c.notes || []).forEach(n => at.push(n.at));
+    if (c.followed_up_at) at.push(c.followed_up_at);
+  }
+  return at;
+}
+function streak(at = activity(), now = new Date()) {
+  const days = new Set(at.map(dayKey)); const d = new Date(now);
+  if (!days.has(dayKey(d))) d.setDate(d.getDate() - 1);
+  let n = 0; while (days.has(dayKey(d))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+const LEVELS = ["Unlit", "Spark", "Glow", "Bright", "Blazing"];
+function torchLevel(at = activity(), now = new Date()) {
+  const week = at.filter(t => now - new Date(t) < 7 * DAY && new Date(t) <= now).length;
+  const lvl = week === 0 ? 0 : week <= 2 ? 1 : week <= 5 ? 2 : week <= 9 ? 3 : 4;
+  return { lvl, week, next: [1, 3, 6, 10, null][lvl] };
+}
+
+/* ============================================================
    The page.
    ============================================================ */
-let selected = null, lastCheck = null;
+let selected = null, lastCheck = null, detailTab = "draft", seenNodes = new Set();
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const nameOf = c => fullName(c) || "(no name)";
-const label = s => s.replace("_", " ");
+const STATUS_LABEL = { new: "New", drafted: "Drafted", sent: "Sent", replied: "Replied", chat_scheduled: "Chat set", chatted: "Chatted", thanked: "Thanked" };
+const label = s => STATUS_LABEL[s] || s.replace("_", " ");
 const list = s => s.split(",").map(x => x.trim()).filter(Boolean);
 const when = d => d.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const current = () => S.contacts.find(c => c.id === selected);
+const initials = c => ((c.first_name || "?")[0] + ((c.last_name || "")[0] || "")).toUpperCase();
+const isTest = new URLSearchParams(location.search).has("test");
+const TONES = {
+  friendly: "Tone: warm and conversational, like a friendly classmate.",
+  formal: "Tone: polished and professional.",
+  brief: "Tone: very brief. Keep the body to 50-80 words, shorter than the usual range.",
+};
+const toneLine = me => "\n\n" + TONES[me.tone || "friendly"];
 
 function render() {
   const me = S.me;
@@ -291,57 +626,150 @@ function render() {
   $("me-fields").value = (me.custom_fields || []).join(", ");
   $("ai-model").value = store.get(KEY + "-model") || "";
   $("ai-key").value = store.get(KEY + "-key") ? "••••••••" : "";
-  $("start").hidden = S.contacts.length > 0;
+
+  const landing = !isTest && !me.onboarded && !S.contacts.length;
+  const shown = landing ? $("landing") : $("app");
+  if (shown.hidden) { $("landing").hidden = !landing; $("app").hidden = landing; shown.classList.add("enter"); }
+  if (landing) return;
+
+  const first = (me.name || "").split(" ")[0];
+  $("hello").textContent = first ? `Hi, ${first}.` : "Your network";
+  renderStats(); renderStart();
 
   const due = S.contacts.flatMap(c => reminders(c).map(r => ({ c, r })));
+  $("due-count").textContent = due.length ? `${due.length} due` : "";
   $("reminders").innerHTML = due.length ? due.map(({ c, r }) =>
-    `<li onclick="pick('${c.id}')"><b>${esc(nameOf(c))}</b>: ${r.kind} <span class="tag ${r.overdue ? "due" : ""}">${r.overdue ? "overdue" : "due " + when(r.due)}</span></li>`).join("")
-    : `<li class="muted">Nothing due.</li>`;
+    `<li onclick="pick('${c.id}')"><span class="avatar">${esc(initials(c))}</span><span class="li-main"><b>${esc(nameOf(c))}</b>
+     <span class="li-sub">Send a ${r.kind}</span></span><span class="tag ${r.overdue ? "due" : ""}">${r.overdue ? "overdue" : "by " + when(r.due)}</span></li>`).join("")
+    : `<li class="empty">All caught up. Nothing due.</li>`;
 
-  const ranked = rank(S.contacts, me).slice(0, 10);
+  const ranked = rank(S.contacts, me).slice(0, 5);
   const byId = Object.fromEntries(S.contacts.map(c => [c.id, c]));
   $("ranked").innerHTML = ranked.length ? ranked.map(r => { const c = byId[r.id]; return `
-    <li class="${c.id === selected ? "sel" : ""}" onclick="pick('${c.id}')"><span class="pts">${r.points}</span><b>${esc(nameOf(c))}</b><br>
-    <span class="muted">${esc(c.position)}${c.company ? " · " + esc(c.company) : ""}</span><br>
-    ${r.reasons.map(x => `<span class="tag">${esc(x)}</span>`).join("")}</li>`; }).join("")
-    : `<li class="muted">No new contacts yet.</li>`;
+    <li class="${c.id === selected ? "sel" : ""}" onclick="pick('${c.id}')"><span class="avatar">${esc(initials(c))}</span>
+    <span class="li-main"><b>${esc(nameOf(c))}</b><span class="li-sub">${esc(c.position)}${c.company ? " · " + esc(c.company) : ""}</span>
+    ${r.reasons.map(x => `<span class="tag">${esc(x)}</span>`).join("")}</span><span class="pts" title="${r.points} points">${r.points}</span></li>`; }).join("")
+    : `<li class="empty">No one new to contact. Add or import people.</li>`;
+  $("qa-draft").disabled = !ranked.length;
 
-  $("everyone").innerHTML = S.contacts.map(c =>
-    `<li class="${c.id === selected ? "sel" : ""}" onclick="pick('${c.id}')">${esc(nameOf(c))} <span class="tag">${label(c.status)}</span></li>`).join("")
-    || `<li class="muted">No contacts yet.</li>`;
-  renderDetail();
+  renderMap(); renderEveryone(); renderDetail();
+}
+
+function renderStats() {
+  const at = activity(), t = torchLevel(at), st = streak(at);
+  const reached = S.contacts.filter(c => !["new", "drafted"].includes(c.status)).length;
+  const due = S.contacts.reduce((n, c) => n + reminders(c).length, 0);
+  const pct = t.next ? Math.round((t.week / t.next) * 100) : 100;
+  $("stats").innerHTML = `
+    <div class="card stat lift" title="Actions in the last 7 days: ${t.week}">${torch(t.lvl ? "lit" : "off", t.lvl)}
+      <div style="flex:1"><div class="num">${LEVELS[t.lvl]}</div><div class="lbl">Torch · ${t.week} this week</div>
+      <div class="meter" aria-hidden="true"><i style="width:${Math.min(pct, 100)}%"></i></div></div></div>
+    <div class="card stat lift"><div><div class="num">${st}<span style="font-size:16px"> day${st === 1 ? "" : "s"}</span></div><div class="lbl">${st ? "Streak. Keep it lit." : "Start a streak today"}</div></div></div>
+    <div class="card stat lift"><div><div class="num" style="${due ? "color:var(--bad)" : ""}">${due}</div><div class="lbl">Follow-ups due</div></div></div>
+    <div class="card stat lift"><div><div class="num">${reached}<span style="font-size:16px"> / ${S.contacts.length}</span></div><div class="lbl">People reached</div></div></div>`;
+}
+
+function renderStart() {
+  const show = !S.contacts.length;
+  $("start").hidden = !show; $("map-card").hidden = !S.contacts.length;
+  if (show) $("start").innerHTML = `<div class="empty-state">${bobcat("sleepy")}<h2>It's quiet in here.</h2>
+    <p>Add one person you'd like to meet, or bring in your LinkedIn connections.</p>
+    <div class="row" style="justify-content:center"><button class="primary" onclick="openSheet('d-add')">+ Add contact</button>
+    <button onclick="openSheet('d-import')">Import LinkedIn</button></div>
+    <p style="margin-top:var(--s3)"><button class="ghost" onclick="loadSample()">Or try 3 sample contacts</button></p></div>`;
+}
+
+function renderMap() {
+  const C = 160, rings = [{ r: 136, st: ["new", "drafted"] }, { r: 94, st: ["sent", "replied"] }, { r: 52, st: ["chat_scheduled", "chatted", "thanked"] }];
+  let lines = "", nodes = "", shown = 0;
+  rings.forEach((ring, ri) => {
+    const cs = S.contacts.filter(c => ring.st.includes(c.status)).slice(0, 60);
+    cs.forEach((c, i) => {
+      const a = (i / cs.length) * 2 * Math.PI + ri * 0.7 - Math.PI / 2;
+      const x = (C + ring.r * Math.cos(a)).toFixed(1), y = (C + ring.r * Math.sin(a)).toFixed(1);
+      if (ri) lines += `<line x1="${C}" y1="${C}" x2="${x}" y2="${y}"/>`;
+      const fresh = !seenNodes.has(c.id) && !RM; seenNodes.add(c.id); shown++;
+      nodes += `<g class="node s-${ri}${fresh ? " pop" : ""}${c.id === selected ? " sel" : ""}" style="--d:${Math.min(i, 24) * 22}ms" tabindex="0" role="button"
+        aria-label="${esc(nameOf(c))}, ${label(c.status)}" onclick="pick('${c.id}')"
+        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();pick('${c.id}')}"><title>${esc(nameOf(c))} · ${label(c.status)}</title>
+        <circle cx="${x}" cy="${y}" r="${ri === 2 ? 8 : 7}"/></g>`;
+    });
+  });
+  $("map-count").textContent = S.contacts.length > shown ? `showing ${shown}` : "";
+  $("map").innerHTML = `<svg class="map" viewBox="0 0 320 320" role="group" aria-label="Network map: inner ring chatted, middle emailed, outer not contacted">
+    ${rings.map(r => `<circle class="ring" cx="${C}" cy="${C}" r="${r.r}"/>`).join("")}${lines}
+    <circle class="you" cx="${C}" cy="${C}" r="20"/><text class="you-t" x="${C}" y="${C + 4}">You</text>${nodes}</svg>`;
+}
+
+function renderEveryone() {
+  const q = ($("filter").value || "").toLowerCase();
+  const people = S.contacts.filter(c => !q || `${fullName(c)} ${c.company} ${c.position}`.toLowerCase().includes(q));
+  $("all-count").textContent = S.contacts.length ? String(S.contacts.length) : "";
+  $("everyone").innerHTML = people.map(c =>
+    `<li class="${c.id === selected ? "sel" : ""}" onclick="pick('${c.id}')"><span class="avatar">${esc(initials(c))}</span>
+     <span class="li-main"><b>${esc(nameOf(c))}</b><span class="li-sub">${esc(c.company)}</span></span><span class="tag st-${c.status}">${label(c.status)}</span></li>`).join("")
+    || `<li class="empty">${q ? "No match." : "No contacts yet."}</li>`;
+}
+
+/* Common ground: talking points from rules, not AI, so they're always true. */
+function commonGround(c) {
+  const [, reasons] = score(c, S.me), out = [];
+  if (reasons.includes(POINTS.nyu[1])) out.push(["🎓", "Fellow NYU. Mention Stern early."]);
+  if (reasons.includes(POINTS.club[1])) out.push(["🤝", "Same club. Name it in your first line."]);
+  if (reasons.includes(POINTS.role[1])) out.push(["💼", `They work in ${esc(c.position || "your target role")}. Ask how they got there.`]);
+  for (const [k, v] of Object.entries(c.custom || {})) if (v && /hobby|interest/i.test(k)) out.push(["✨", `Ask about ${esc(v)}.`]);
+  const last = (c.notes || []).at(-1);
+  if (last) out.push(["📝", `Follow up on: "${esc(last.text.slice(0, 90))}"`]);
+  return out;
 }
 
 function renderDetail() {
   const c = current();
-  if (!c) { $("detail").innerHTML = `<p class="muted">Pick a contact, or add one below.</p>`; return; }
+  if (!c) {
+    $("detail").innerHTML = `<div class="empty-state">${ARCH}<h2>Pick someone to start.</h2><p>Choose a person on the left to draft, track and take notes.</p></div>`;
+    return;
+  }
   const fields = S.me.custom_fields || [];
   const subject = $("d-subject")?.dataset.for === c.id ? $("d-subject").value : "";
   const body = $("d-body")?.dataset.for === c.id ? $("d-body").value : "";
+  const at = STATUSES.indexOf(c.status), tone = S.me.tone || "friendly";
+  const ground = commonGround(c);
+  const timeline = [...(c.history || []).map(h => ({ at: h.at, html: `Marked <b>${label(h.status)}</b>`, n: 0 })),
+    ...(c.notes || []).map(n => ({ at: n.at, html: esc(n.text), n: 1 }))].sort((a, b) => b.at.localeCompare(a.at));
+  const tab = (id, text) => `<button role="tab" aria-selected="${detailTab === id}" onclick="setTab('${id}')">${text}</button>`;
   $("detail").innerHTML = `
-    <h2>${esc(nameOf(c))}</h2>
-    <div class="muted">${esc(c.position)}${c.company ? " · " + esc(c.company) : ""}${c.email ? " · " + esc(c.email) : ""}</div>
-    <h3>Status</h3>
-    <div class="row">
-      <select id="d-status" style="max-width:200px">${STATUSES.map(s => `<option ${s === c.status ? "selected" : ""} value="${s}">${label(s)}</option>`).join("")}</select>
-      <button onclick="changeStatus()">Update</button>
-      ${reminders(c).some(r => r.kind === "follow-up") ? `<button onclick="markFollowedUp()">I followed up</button>` : ""}
+    <div class="d-head"><span class="avatar lg">${esc(initials(c))}</span>
+      <div><h2>${esc(nameOf(c))}</h2><div class="muted">${esc(c.position)}${c.company ? " · " + esc(c.company) : ""}${c.email ? " · " + esc(c.email) : ""}</div></div></div>
+    <ol class="steps" aria-label="Status">${STATUSES.map((s, i) =>
+      `<li><button class="${i < at ? "done" : i === at ? "now" : ""}" ${i === at ? 'aria-current="step"' : ""} onclick="setStatusTo('${s}')">${label(s)}</button></li>`).join("")}</ol>
+    ${reminders(c).some(r => r.kind === "follow-up") ? `<p class="row"><button class="primary" onclick="markFollowedUp()">I followed up</button></p>` : ""}
+    <div class="tabs" role="tablist">${tab("draft", "Draft")}${tab("profile", "Profile")}${tab("notes", `Notes${c.notes?.length ? " · " + c.notes.length : ""}`)}</div>
+
+    <div class="panel" ${detailTab === "draft" ? "" : "hidden"} role="tabpanel">
+      ${ground.length ? `<h3>Common ground</h3><ul class="ground">${ground.map(([i, t]) => `<li><span aria-hidden="true">${i}</span><span>${t}</span></li>`).join("")}</ul>` : ""}
+      <h3>Tone</h3>
+      <div class="seg" role="group" aria-label="Tone">${Object.keys(TONES).map(t =>
+        `<button aria-pressed="${t === tone}" onclick="setTone('${t}')">${t[0].toUpperCase() + t.slice(1)}</button>`).join("")}</div>
+      <p class="row" style="margin-top:var(--s4)"><button class="primary" onclick="draft()">Draft with AI</button> <button onclick="copyPrompt()">Copy prompt</button> <span id="draft-msg" class="msg"></span></p>
+      <label for="d-subject">Subject</label><input id="d-subject" data-for="${c.id}" value="${esc(subject)}">
+      <label for="d-body">Email</label><textarea id="d-body" data-for="${c.id}" style="min-height:220px" oninput="lastCheck=null; showCheck()" placeholder="Draft with AI, or paste or write your own.">${esc(body)}</textarea>
+      <div id="check"></div>
+      <p class="row"><button onclick="recheck()">Check facts</button> <button class="primary" id="copy" onclick="copyDraft()" disabled>Copy draft</button></p>
     </div>
-    <h3>What you're tracking</h3>
-    ${fields.map(f => `<label>${esc(f)}</label><input data-field="${esc(f)}" value="${esc((c.custom || {})[f])}">`).join("") || `<p class="muted">Add fields under "About me".</p>`}
-    <label>Email</label><input id="d-email" value="${esc(c.email)}">
-    <label>Profile text (the fact check only trusts what's written here)</label><textarea id="d-profile">${esc(c.profile_text)}</textarea>
-    <p class="row"><button onclick="saveContact()">Save</button> <button onclick="deleteContact()">Delete</button> <span id="save-msg" class="msg"></span></p>
-    <h3>Cold email</h3>
-    <p class="row"><button class="primary" onclick="draft()">Draft with AI</button> <button onclick="copyPrompt()">Copy prompt</button> <span id="draft-msg" class="msg"></span></p>
-    <label>Subject</label><input id="d-subject" data-for="${c.id}" value="${esc(subject)}">
-    <label>Body (write or paste a draft, edit freely, then check the facts)</label><textarea id="d-body" data-for="${c.id}" style="min-height:220px" oninput="lastCheck=null; showCheck()">${esc(body)}</textarea>
-    <div id="check"></div>
-    <p class="row"><button onclick="recheck()">Check facts</button> <button id="copy" onclick="copyDraft()" disabled>Copy draft</button></p>
-    <h3>Notes</h3>
-    ${(c.notes || []).map(n => `<p class="muted"><b>${esc(n.at.slice(0, 10))}</b> ${esc(n.text)}</p>`).join("")}
-    <textarea id="d-note" placeholder="Coffee chat notes, what they said, what to follow up on"></textarea>
-    <p><button onclick="addNote()">Add note</button></p>`;
+
+    <div class="panel" ${detailTab === "profile" ? "" : "hidden"} role="tabpanel">
+      ${fields.map(f => `<label>${esc(f)}</label><input data-field="${esc(f)}" value="${esc((c.custom || {})[f])}">`).join("") || `<p class="muted">Add fields under Settings → About me.</p>`}
+      <label for="d-email">Email</label><input id="d-email" value="${esc(c.email)}">
+      <label for="d-profile">Profile text (the fact check trusts only this)</label><textarea id="d-profile">${esc(c.profile_text)}</textarea>
+      <p class="row"><button class="primary" onclick="saveContact()">Save</button> <button class="ghost" onclick="deleteContact()">Delete</button> <span id="save-msg" class="msg"></span></p>
+    </div>
+
+    <div class="panel" ${detailTab === "notes" ? "" : "hidden"} role="tabpanel">
+      <label for="d-note">New note</label><textarea id="d-note" placeholder="What they said, what to follow up on"></textarea>
+      <p><button class="primary" onclick="addNote()">Add note</button></p>
+      <h3>History</h3>
+      ${timeline.length ? `<ul class="timeline">${timeline.map(t => `<li class="${t.n ? "n" : ""}"><time>${when(new Date(t.at))}</time>${t.html}</li>`).join("")}</ul>` : `<p class="muted">Nothing yet.</p>`}
+    </div>`;
   showCheck();
 }
 
@@ -350,17 +778,70 @@ function showCheck() {
   if (!box) return;
   if (!lastCheck) { box.innerHTML = ""; copy.disabled = true; return; }
   const warn = (lastCheck.warnings || []).length
-    ? `<div class="flags"><b>This profile contains instructions aimed at the AI.</b> We ignored them and don't count them as facts: <ul>${
+    ? `<div class="flags"><b>This profile has orders aimed at the AI.</b> We ignored them and don't count them as facts: <ul>${
         lastCheck.warnings.map(w => `<li>"${esc(w)}"</li>`).join("")}</ul></div>` : "";
   box.innerHTML = warn + (lastCheck.ok
-    ? `<div class="pass">Every name, company, school, job title and year in this draft is in the saved profile or your background.</div>`
+    ? `<div class="pass">✓ Every name, company, school, title and year checks out.</div>`
     : `<div class="flags"><b>Can't back these up.</b> Fix or remove them, or add the fact to the profile if it's true:<ul>${
         lastCheck.flags.map(f => `<li>"${esc(f.text)}" (not found: ${f.unsupported.map(esc).join(", ")})</li>`).join("")}</ul></div>`);
   copy.disabled = !lastCheck.ok;
 }
 
-function pick(id) { selected = id; lastCheck = null; render(); $("detail").scrollIntoView({ behavior: "smooth" }); }
+function pick(id) {
+  if (selected !== id) detailTab = "draft";
+  selected = id; lastCheck = null; render();
+  $("detail").classList.remove("enter"); void $("detail").offsetWidth; $("detail").classList.add("enter");
+  if (innerWidth < 900) $("detail").scrollIntoView({ behavior: RM ? "auto" : "smooth" });
+}
+function setTab(t) { detailTab = t; renderDetail(); }
+function setTone(t) { S.me.tone = t; save(); renderDetail(); }
 function update() { save(); render(); }
+
+/* Celebrations: a Bobcat toast, plus confetti for real milestones. */
+function celebrate(msg, big = false) {
+  $("toast").innerHTML = `<div class="toast">${bobcat("happy")}<span>${esc(msg)}</span></div>`;
+  clearTimeout(celebrate.t); celebrate.t = setTimeout(() => $("toast").innerHTML = "", 2700);
+  if (!big || RM) return;
+  const colors = ["#57068c", "#8900e1", "#f5a623", "#ffe08a", "#c99bff"];
+  for (let i = 0; i < 28; i++) {
+    const p = document.createElement("i"); p.className = "confetti";
+    const a = Math.random() * Math.PI - Math.PI, d = 120 + Math.random() * 180;
+    p.style.cssText = `left:50%;bottom:60px;background:${colors[i % 5]};--x:${Math.cos(a) * d}px;--y:${Math.sin(a) * d}px;--r:${Math.random() * 720 - 360}deg`;
+    document.body.appendChild(p); setTimeout(() => p.remove(), 1200);
+  }
+}
+const CHEERS = { sent: ["Sent! We'll nudge you in 7 days.", true], replied: ["They wrote back!", true], chat_scheduled: ["Chat on the calendar.", true],
+  chatted: ["Great chat. Thank-you due in 24h.", true], thanked: ["Loop closed. Nice work.", true], drafted: ["Draft saved.", false] };
+
+/* Settings drawer */
+let sheetReturn = null;
+function openSheet(id) {
+  sheetReturn = document.activeElement; $("sheet").hidden = false;
+  if (id) { const d = $(id); d.open = true; setTimeout(() => { d.scrollIntoView({ block: "start" }); d.querySelector("input,textarea")?.focus(); }, 50); }
+  else $("sheet-close").focus();
+}
+function closeSheet() { $("sheet").hidden = true; sheetReturn?.focus?.(); }
+addEventListener("keydown", e => { if (e.key === "Escape" && !$("sheet").hidden) closeSheet(); });
+
+/* Theme */
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t;
+  $("theme-btn").textContent = t === "dark" ? "☀" : "☾";
+  $("theme-btn").setAttribute("aria-label", t === "dark" ? "Switch to light mode" : "Switch to dark mode");
+}
+function toggleTheme() { const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; store.set(KEY + "-theme", t); applyTheme(t); }
+
+function startSetup() { openOnboarding(); }
+function onFirstVisit() { render(); }
+function draftTopPick() {
+  const top = rank(S.contacts, S.me)[0]; if (!top) return;
+  pick(top.id); setTab("draft"); $("detail").scrollIntoView({ behavior: RM ? "auto" : "smooth" });
+}
+function loadSample() {
+  const [merged, added] = mergeImported(S.contacts, parseLinkedinCsv(SAMPLE_CSV));
+  S.contacts = merged; closeSheet(); update();
+  celebrate(added ? `Added ${added} sample contacts. They're made up.` : "Samples already added.");
+}
 
 function saveMe() {
   S.me = { ...S.me, name: $("me-name").value.trim(), background: $("me-background").value.trim(),
@@ -373,7 +854,7 @@ function addContact() {
   if (!fullName(c)) { alert("Add at least a name."); return; }
   S.contacts.push(c);
   ["n-first", "n-last", "n-company", "n-position", "n-email", "n-profile"].forEach(id => $(id).value = "");
-  selected = c.id; lastCheck = null; update();
+  closeSheet(); update(); pick(c.id); celebrate(`${nameOf(c)} added.`);
 }
 async function importCsv() {
   const file = $("csv").files[0]; if (!file) return;
@@ -382,6 +863,7 @@ async function importCsv() {
     const [merged, added] = mergeImported(S.contacts, imported);
     S.contacts = merged; update();
     $("import-msg").textContent = `Added ${added}, skipped ${imported.length - added} already saved.`;
+    if (added) celebrate(`${added} connections added.`, added >= 10);
   } catch (e) { $("import-msg").textContent = e.message; }
 }
 function saveContact() {
@@ -394,18 +876,23 @@ function deleteContact() {
   if (!confirm("Delete this contact? This can't be undone.")) return;
   S.contacts = S.contacts.filter(c => c.id !== selected); selected = null; update();
 }
-function changeStatus() { setStatus(current(), $("d-status").value); update(); }
-function markFollowedUp() { const c = current(); setStatus(c, "sent", c.sent_at); c.followed_up_at = nowIso(); update(); }
+function setStatusTo(s) {
+  const c = current(); if (!c || c.status === s) return;
+  setStatus(c, s); update();
+  const [msg, big] = CHEERS[s] || [];
+  if (msg) celebrate(msg, big);
+}
+function markFollowedUp() { const c = current(); setStatus(c, "sent", c.sent_at); c.followed_up_at = nowIso(); update(); celebrate("Follow-up done. Torch brighter.", true); }
 function addNote() {
   const text = $("d-note").value.trim(); if (!text) return;
-  current().notes.push({ at: nowIso(), text }); update();
+  current().notes.push({ at: nowIso(), text }); update(); celebrate("Note saved.");
 }
 
 async function draft() {
   const key = store.get(KEY + "-key");
-  if (!key) { $("draft-msg").textContent = "Add your OpenRouter key under AI drafting settings, or use Copy prompt."; return; }
+  if (!key) { $("draft-msg").innerHTML = `Add your key in <a href="#" onclick="openSheet('d-ai');return false">Settings → AI drafting</a>, or use Copy prompt.`; return; }
   const c = current(), model = store.get(KEY + "-model") || DEFAULT_MODEL;
-  $("draft-msg").textContent = "Writing…";
+  $("draft-msg").innerHTML = `${torch("loader")} Writing…`;
   try {
     const [subject, body] = await callModel(c, S.me, key, model);
     lastCheck = checkDraft(subject + "\n" + body, c, S.me);
@@ -416,8 +903,8 @@ async function draft() {
   } catch (e) { $("draft-msg").textContent = e.message; }
 }
 async function copyPrompt() {
-  const text = SYSTEM_PROMPT + "\n\n" + buildUserPrompt(current(), S.me);
-  try { await navigator.clipboard.writeText(text); $("draft-msg").textContent = "Prompt copied. Paste it into any AI chat, then paste the email into Body below."; }
+  const text = SYSTEM_PROMPT + "\n\n" + buildUserPrompt(current(), S.me) + toneLine(S.me);
+  try { await navigator.clipboard.writeText(text); $("draft-msg").textContent = "Copied. Paste into any AI chat, then paste the email below."; }
   catch { $("draft-msg").textContent = "Couldn't copy. Your browser blocked the clipboard."; }
 }
 function recheck() {
@@ -429,35 +916,12 @@ function recheck() {
 async function copyDraft() {
   try {
     await navigator.clipboard.writeText(`Subject: ${$("d-subject").value}\n\n${$("d-body").value}`);
-    $("copy").textContent = "Copied. Mark it sent once you send it.";
+    $("copy").textContent = "Copied. Mark it Sent once you send it.";
   } catch { $("copy").textContent = "Couldn't copy. Select the text and copy it yourself."; }
 }
 
-function saveAi() {
-  const k = $("ai-key").value.trim();
-  if (k && !k.startsWith("••")) store.set(KEY + "-key", k);
-  const m = $("ai-model").value.trim();
-  m ? store.set(KEY + "-model", m) : store.del(KEY + "-model");
-  render(); $("ai-msg").textContent = store.get(KEY + "-key") ? "Saved in this browser." : "No key saved.";
-}
-function forgetKey() { store.del(KEY + "-key"); render(); $("ai-msg").textContent = "Key removed from this browser."; }
-
-function exportData() {
-  const blob = new Blob([JSON.stringify(S, null, 2)], { type: "application/json" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob); a.download = `networking-assistant-backup-${new Date().toISOString().slice(0, 10)}.json`;
-  a.click(); URL.revokeObjectURL(a.href);
-}
-async function restoreData() {
-  const file = $("restore").files[0]; if (!file) return;
-  try {
-    const data = JSON.parse(await file.text());
-    if (!Array.isArray(data.contacts)) throw new Error("That file isn't a Networking Assistant backup.");
-    if (!confirm(`Replace what's in this browser with ${data.contacts.length} contacts from the backup?`)) return;
-    S = { me: { ...DEFAULT_ME, ...data.me }, contacts: data.contacts }; selected = null; update();
-    $("restore-msg").textContent = "Restored.";
-  } catch (e) { $("restore-msg").textContent = e.message; }
-}
+/* Made-up people in LinkedIn's Connections.csv format, for trying the app. */
+const SAMPLE_CSV = 'Notes:\n"Made-up sample in LinkedIn\'s Connections.csv format."\n\nFirst Name,Last Name,URL,Email Address,Company,Position,Connected On\nAlex,Rivera,https://www.linkedin.com/in/sample-alex-rivera,,Goldman Sachs,Investment Banking Analyst,12 Oct 2026\nPriya,Shah,https://www.linkedin.com/in/sample-priya-shah,priya.shah@example.com,McKinsey & Company,Business Analyst,03 Sep 2026\nJordan,Lee,https://www.linkedin.com/in/sample-jordan-lee,,Google,Product Manager,21 Aug 2026\n';
 
 /* ============================================================
    Code checks: open this page with ?test to run them.
@@ -515,8 +979,25 @@ function runChecks() {
 }
 if (new URLSearchParams(location.search).has("test")) { $("tests-card").hidden = false; $("tests").textContent = runChecks(); }
 
+applyTheme(store.get(KEY + "-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+$("brand-torch").innerHTML = torch("", 4); $("hero-torch").innerHTML = torch("lit", 4); $("hero-arch").innerHTML = ARCH;
 render();
+if ("IntersectionObserver" in window) {
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: .15 });
+  document.querySelectorAll(".reveal").forEach((el, i) => { el.style.transitionDelay = i * 80 + "ms"; io.observe(el); });
+} else document.querySelectorAll(".reveal").forEach(el => el.classList.add("in"));
 </script>
 <script src="onboarding.js"></script>
+<script>
+/* The Bobcat guides the setup: waves hello, then cheers you on. */
+const _obRender = obRender;
+obRender = function () {
+  _obRender();
+  const say = ["Hi! I'm your guide. Three quick steps.", "Your resume keeps drafts honest.", "Last one, then you're all lit."][obStep];
+  $("ob-body").insertAdjacentHTML("afterbegin", `<div class="ob-guide">${bobcat(obStep === 0 ? "wave" : "happy")}<p>${say}</p></div>`);
+};
+const _obNext = obNext;
+obNext = function () { const last = obStep === 2; _obNext(); if (last) celebrate("You're set. Let's find your people.", true); };
+</script>
 </body>
 </html>
