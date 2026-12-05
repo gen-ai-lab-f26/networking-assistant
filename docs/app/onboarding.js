@@ -199,7 +199,7 @@ function obSummary() {
   // The 3 steps on the main page, above everything else, until they're done.
   const card = document.createElement("div");
   card.className = "card"; card.id = "setup-card";
-  document.querySelector("main").prepend(card);
+  ($("setup-slot") || document.querySelector("main")).prepend(card);
 
   // "Redo setup" in About me, with a one-line summary that refreshes on every render.
   const me = $("d-me");
@@ -222,5 +222,5 @@ function obSummary() {
     const passed = out.filter(l => l.startsWith("PASS")).length;
     t.textContent = t.textContent.replace(/\n\n\d+ of \d+ checks passed$/, "") + "\n" + out.join("\n")
       + `\n\n${+m[1] + passed} of ${+m[2] + out.length} checks passed`;
-  } else if (!S.me.onboarded) openOnboarding();
+  } else if (!S.me.onboarded) (window.onFirstVisit || openOnboarding)();
 })();
