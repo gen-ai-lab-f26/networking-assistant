@@ -106,8 +106,15 @@ function jobFromSummary(t) {
   const m = t.match(new RegExp("currently (?:an? )?(.+?) at (.+?)" + end, "i")) || t.match(new RegExp("^(.+?) at (.+?)" + end, "i"));
   return m && m[1].length <= 80 && m[2].length <= 60 ? [m[1].trim(), m[2].trim()] : null;
 }
-function parsePeoplePaste(text) {
-  const lines = String(text || "").replace(/\r/g, "").split("\n").map(l => l.replace(/[\s ]+/g, " ").trim()).filter(Boolean);
+function parsePeoplePaste(text, links = {}) {
+  // Some apps turn a copied page into Markdown: "[Jane Doe](https://www.linkedin.com/in/jane/) • 2nd".
+  // Keep the words, and remember profile links by the name they're on.
+  const profileLinks = { ...links };
+  const lines = String(text || "").replace(/\r/g, "").split("\n").map(l => l
+    .replace(/\[([^\]]*)\]\((https?:[^)\s]+)\)/g, (m, t, u) => {
+      if (/linkedin\.com\/in\//.test(u) && t.trim()) profileLinks[t.trim().toLowerCase()] = u.split("?")[0];
+      return t; })
+    .replace(/^\s*[*-]\s*/, "").replace(/[\s\u00a0]+/g, " ").trim()).filter(Boolean);
   const anchors = [];
   lines.forEach((l, i) => {
     // Search results today: "Jane Doe • 2nd" (the name and connection degree on one line).
@@ -137,18 +144,32 @@ function parsePeoplePaste(text) {
     let [position, company] = headline ? splitHeadline(headline) : ["", ""];
     if (!company && summary) [position, company] = jobFromSummary(summary) || [position, company];
     const parts = name.split(" ");
-    people.push({ first_name: parts[0], last_name: parts.slice(1).join(" "), position, company, headline, location, summary });
+    people.push({ first_name: parts[0], last_name: parts.slice(1).join(" "), position, company, headline, location, summary,
+      linkedin_url: profileLinks[key] || "" });
   });
   return people;
 }
+/* A copied web page also carries its links (as HTML). Grab each profile link by the name it's on,
+   so "Open profile" works later. The text itself still comes from the plain-text paste. */
+let pastedLinks = {};
+function grabProfileLinks(e) {
+  const html = e.clipboardData?.getData("text/html");
+  if (!html) return;
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  doc.querySelectorAll('a[href*="linkedin.com/in/"], a[href^="/in/"]').forEach(a => {
+    const name = a.textContent.replace(/\s+/g, " ").trim().toLowerCase(), href = a.getAttribute("href").split("?")[0];
+    if (name && !pastedLinks[name]) pastedLinks[name] = href.startsWith("/") ? "https://www.linkedin.com" + href : href;
+  });
+}
 function addFromPaste() {
   const box = $("li-paste"), say = t => { if ($("li-msg")) $("li-msg").textContent = t; };
-  const found = parsePeoplePaste(box.value);
+  const found = parsePeoplePaste(box.value, pastedLinks);
   if (!found.length) { say("We couldn't find any people in that. Copy the whole results page (Cmd+A, then Cmd+C) and paste again."); return; }
   const contacts = found.map(p => newContact({ first_name: p.first_name, last_name: p.last_name, position: p.position, company: p.company,
+    linkedin_url: p.linkedin_url,
     profile_text: [p.headline, p.location, p.summary].filter(Boolean).join("\n") }));
   const [merged, added] = mergeImported(S.contacts, contacts);
-  S.contacts = merged; update();
+  S.contacts = merged; pastedLinks = {}; update();
   say(`Found ${found.length} people, added ${added}${found.length - added ? ` (${found.length - added} already saved)` : ""}.`);
   if (added) celebrate(`${added} people added from one paste.`, added >= 5);
 }
@@ -234,6 +255,7 @@ function renderLinkedinCard() {
           <input type="file" id="li-file" accept=".zip,.csv" hidden onchange="liAttach(this.files[0])"></p>
       </div>
     </div>`;
+  $("li-paste").addEventListener("paste", grabProfileLinks);
 }
 
 function fillRow(c) {
@@ -377,6 +399,9 @@ function renderWho() {
     check("When the headline has no company, the current job comes from LinkedIn's summary line",
       JSON.stringify(jobFromSummary("MBA Candidate at NYU Stern School of Business from August 2023 to May 2025, currently Investment Banking Associate at Bank of America since July 2025.")) === JSON.stringify(["Investment Banking Associate", "Bank of America"]),
       jobFromSummary("MBA Candidate at NYU Stern School of Business from August 2023 to May 2025, currently Investment Banking Associate at Bank of America since July 2025."));
+    ppl = parsePeoplePaste("All filters\n[Mia Tran ](https://www.linkedin.com/in/mia-tran-x/) • 1st\nInvestment Banking Analyst at UBS\nNew York, New York, United States\n[Message](https://www.linkedin.com/messaging/compose/?x=1)\n* \n* \n[Al Vega](https://www.linkedin.com/in/alvega/) & [3 other mutual connections](https://www.linkedin.com/search/results/people/?x=1)\n[Ray P. ](https://www.linkedin.com/in/ray-p-123/) • 2nd\nMorgan Stanley M&A | NYU Stern\nNew York, New York, United States\n[Connect](https://www.linkedin.com/preload/x)");
+    check("A paste that came through as Markdown links still works, and keeps each profile link",
+      ppl.length === 2 && ppl[0].company === "UBS" && ppl[0].linkedin_url === "https://www.linkedin.com/in/mia-tran-x/" && ppl[1].linkedin_url === "https://www.linkedin.com/in/ray-p-123/", ppl);
     check("Text with no people adds no one", parsePeoplePaste("Hello world\nThis is not a LinkedIn page").length === 0);
     const t = $("tests"), m = t.textContent.match(/(\d+) of (\d+) checks passed$/);
     const passed = out.filter(l => l.startsWith("PASS")).length;
