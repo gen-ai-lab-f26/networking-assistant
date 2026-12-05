@@ -366,7 +366,7 @@
     </details>
     <details id="d-ai">
       <summary>AI drafting</summary>
-      <p class="muted">Paste your own <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">OpenRouter key</a>. It stays in this browser. No key? Use <b>Copy prompt</b> with any AI chat.</p>
+      <p class="muted">Drafting is free and built in: you don't need anything here. Optional: paste an <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">OpenRouter key</a> to use a bigger, paid model instead. It stays in this browser.</p>
       <label for="ai-key">OpenRouter key</label><input id="ai-key" type="password" autocomplete="off" placeholder="sk-or-v1-...">
       <label for="ai-model">Model</label><input id="ai-model" placeholder="openai/gpt-4o-mini">
       <p class="row"><button onclick="saveAi()">Save</button> <button class="ghost" onclick="forgetKey()">Forget key</button> <span id="ai-msg" class="msg"></span></p>
@@ -382,7 +382,7 @@
 </div>
 <div id="toast" aria-live="polite"></div>
 
-<script src="factcheck.js?v=2026-12-05a"></script>
+<script src="factcheck.js?v=2026-12-05c"></script>
 <script>
 /* ============================================================
    Contacts, LinkedIn CSV import, ranking and reminders.
@@ -732,8 +732,8 @@ function renderDetail() {
     return;
   }
   const fields = S.me.custom_fields || [];
-  const subject = $("d-subject")?.dataset.for === c.id ? $("d-subject").value : "";
-  const body = $("d-body")?.dataset.for === c.id ? $("d-body").value : "";
+  const subject = $("d-subject")?.dataset.for === c.id ? $("d-subject").value : (c.draft?.subject || "");
+  const body = $("d-body")?.dataset.for === c.id ? $("d-body").value : (c.draft?.body || "");
   const at = STATUSES.indexOf(c.status), tone = S.me.tone || "friendly";
   const ground = commonGround(c);
   const timeline = [...(c.history || []).map(h => ({ at: h.at, html: `Marked <b>${label(h.status)}</b>`, n: 0 })),
@@ -749,10 +749,11 @@ function renderDetail() {
 
     <div class="panel" ${detailTab === "draft" ? "" : "hidden"} role="tabpanel">
       ${ground.length ? `<h3>Common ground</h3><ul class="ground">${ground.map(([i, t]) => `<li><span aria-hidden="true">${i}</span><span>${t}</span></li>`).join("")}</ul>` : ""}
-      <h3>Tone</h3>
+      <h3>Pick a tone</h3>
       <div class="seg" role="group" aria-label="Tone">${Object.keys(TONES).map(t =>
         `<button aria-pressed="${t === tone}" onclick="setTone('${t}')">${t[0].toUpperCase() + t.slice(1)}</button>`).join("")}</div>
-      <p class="row" style="margin-top:var(--s4)"><button class="primary" onclick="draft()">Draft with AI</button> <button onclick="copyPrompt()">Copy prompt</button> <span id="draft-msg" class="msg"></span></p>
+      <p class="row" style="margin-top:var(--s4)"><button class="primary big" id="draft-btn" onclick="draft()">✨ Write my email</button> <span id="draft-msg" class="msg"></span></p>
+      <p class="muted" style="margin:0;font-size:13px">Free and built in: the AI runs on your computer, so nothing leaves it. The first time takes a few minutes to set up. Prefer ChatGPT? <a href="#" onclick="copyPrompt();return false">Copy the prompt</a>.</p>
       <label for="d-subject">Subject</label><input id="d-subject" data-for="${c.id}" value="${esc(subject)}">
       <label for="d-body">Email</label><textarea id="d-body" data-for="${c.id}" style="min-height:220px" oninput="lastCheck=null; showCheck()" placeholder="Draft with AI, or paste or write your own.">${esc(body)}</textarea>
       <div id="check"></div>
@@ -896,18 +897,20 @@ function addNote() {
 }
 
 async function draft() {
-  const key = store.get(KEY + "-key");
-  if (!key) { $("draft-msg").innerHTML = `Add your key in <a href="#" onclick="openSheet('d-ai');return false">Settings → AI drafting</a>, or use Copy prompt.`; return; }
-  const c = current(), model = store.get(KEY + "-model") || DEFAULT_MODEL;
-  $("draft-msg").innerHTML = `${torch("loader")} Writing…`;
+  const c = current(); if (!c) return;
+  const say = (t, busy = true) => { if ($("draft-msg") && selected === c.id) $("draft-msg").innerHTML = (busy ? torch("loader") + " " : "") + esc(t); };
+  if ($("draft-btn")) $("draft-btn").disabled = true;
   try {
-    const [subject, body] = await callModel(c, S.me, key, model);
-    lastCheck = checkDraft(subject + "\n" + body, c, S.me);
+    const { subject, body, by } = await writeEmail(c, S.me, say);
+    c.draft = { subject, body, at: nowIso() };
     if (c.status === "new") setStatus(c, "drafted");
-    save(); render();
-    $("d-subject").value = subject; $("d-body").value = body; showCheck();
-    $("draft-msg").textContent = `Drafted with ${model}.`;
-  } catch (e) { $("draft-msg").textContent = e.message; }
+    if (selected === c.id) { $("d-subject").value = subject; $("d-body").value = body; }
+    lastCheck = selected === c.id ? checkDraft(subject + "\n" + body, c, S.me) : null;
+    save(); render(); showCheck();
+    say(`Written by ${by}. Read it, edit anything, then copy.`, false);
+    celebrate(`Draft ready for ${nameOf(c)}.`);
+  } catch (e) { say(e.message, false); }
+  finally { if ($("draft-btn")) $("draft-btn").disabled = false; }
 }
 async function copyPrompt() {
   const text = SYSTEM_PROMPT + "\n\n" + buildUserPrompt(current(), S.me) + toneLine(S.me);
@@ -994,8 +997,9 @@ if ("IntersectionObserver" in window) {
   document.querySelectorAll(".reveal").forEach((el, i) => { el.style.transitionDelay = i * 80 + "ms"; io.observe(el); });
 } else document.querySelectorAll(".reveal").forEach(el => el.classList.add("in"));
 </script>
-<script src="onboarding.js?v=2026-12-05a"></script>
-<script src="suggest.js?v=2026-12-05a"></script>
+<script src="onboarding.js?v=2026-12-05c"></script>
+<script src="suggest.js?v=2026-12-05c"></script>
+<script src="ai.js?v=2026-12-05c"></script>
 <script>
 /* The Bobcat guides the setup: waves hello, then cheers you on. */
 const _obRender = obRender;
