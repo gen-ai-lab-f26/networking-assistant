@@ -198,6 +198,7 @@
   @keyframes slide-up { from { transform:translateY(40px); opacity:0; } }
   @keyframes rise { from { transform:translateY(8px); opacity:0; } }
   .enter { animation:rise var(--slow) var(--ease); }
+  #li-card, #detail, #ranked { scroll-margin-top:84px; }
 
   /* Reveal on scroll */
   .reveal { opacity:0; transform:translateY(14px); transition:opacity var(--slow) var(--ease), transform var(--slow) var(--ease); }
@@ -299,7 +300,7 @@
       <h1 id="hello">Your network</h1>
       <div class="row">
         <button onclick="openSheet('d-add')">+ Add contact</button>
-        <button onclick="openSheet('d-import')">Import LinkedIn</button>
+        <button onclick="findPeople()">Find people on LinkedIn</button>
         <button class="primary" id="qa-draft" onclick="draftTopPick()">Draft for top pick</button>
       </div>
     </div>
@@ -349,8 +350,8 @@
       <p><button class="primary" onclick="addContact()">Save contact</button></p>
     </details>
     <details id="d-import">
-      <summary>Import LinkedIn connections</summary>
-      <p class="muted">LinkedIn → Settings → Data privacy → Get a copy of your data → Connections. Read here, never uploaded.</p>
+      <summary>Import an old connections file</summary>
+      <p class="muted">LinkedIn's data download no longer gives a useful connections list. To bring people in, use <b>Find people to contact</b> on the main page: copy a LinkedIn results page and paste it. Have an old Connections.csv? Import it here. Read here, never uploaded.</p>
       <input type="file" id="csv" accept=".csv" aria-label="Connections.csv file">
       <p class="row"><button onclick="importCsv()">Import</button> <button class="ghost" onclick="loadSample()">Try 3 sample contacts</button> <span id="import-msg" class="msg"></span></p>
     </details>
@@ -676,7 +677,7 @@ function renderStart() {
   if (show) $("start").innerHTML = `<div class="empty-state">${bobcat("sleepy")}<h2>It's quiet in here.</h2>
     <p>Add one person you'd like to meet, or bring in your LinkedIn connections.</p>
     <div class="row" style="justify-content:center"><button class="primary" onclick="openSheet('d-add')">+ Add contact</button>
-    <button onclick="openSheet('d-import')">Import LinkedIn</button></div>
+    <button onclick="findPeople()">Find people on LinkedIn</button></div>
     <p style="margin-top:var(--s3)"><button class="ghost" onclick="loadSample()">Or try 3 sample contacts</button></p></div>`;
 }
 
@@ -833,6 +834,11 @@ function applyTheme(t) {
 function toggleTheme() { const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; store.set(KEY + "-theme", t); applyTheme(t); }
 
 function startSetup() { openOnboarding(); }
+function findPeople() {
+  closeSheet(); const card = $("li-card"); if (!card) return;
+  card.scrollIntoView({ behavior: RM ? "auto" : "smooth", block: "start" });
+  setTimeout(() => $("li-paste")?.focus({ preventScroll: true }), RM ? 0 : 400);
+}
 function onFirstVisit() { render(); }
 function draftTopPick() {
   const top = rank(S.contacts, S.me)[0]; if (!top) return;
