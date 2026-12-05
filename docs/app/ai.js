@@ -1,0 +1,121 @@
+/* ============================================================
+   Free AI drafting, built into the page. No key, no account, no cost.
+   The student picks a tone and clicks one button. We use, in order:
+   1. An OpenRouter key, only if the student saved one in Settings (bigger model).
+   2. Chrome's built-in AI (Gemini Nano), when this computer has it.
+   3. A small open model (Qwen2.5 1.5B) that runs inside this browser with
+      WebLLM. The first time, the browser downloads it once (about 1 GB) and
+      keeps it; after that drafts start in seconds and work offline.
+   With 2 and 3 nothing about the student or the contact leaves the computer.
+   Every draft still goes through the fact check before it can be copied.
+   Loaded after the main script; uses SYSTEM_PROMPT, buildUserPrompt, store, KEY.
+   ============================================================ */
+const WEBLLM_URL = "https://esm.run/@mlc-ai/web-llm@0.2.89";
+const LOCAL_MODEL = "Qwen2.5-1.5B-Instruct-q4f16_1-MLC";
+let localEngine = null, localEnginePromise = null, localStatus = () => {};
+
+async function chromeAiStatus() {
+  try { return self.LanguageModel ? await LanguageModel.availability() : "unavailable"; } catch { return "unavailable"; }
+}
+async function pickEngine() {
+  if (store.get(KEY + "-key")) return "openrouter";
+  if (["available", "downloadable", "downloading"].includes(await chromeAiStatus())) return "chrome";
+  const adapter = navigator.gpu ? await navigator.gpu.requestAdapter().catch(() => null) : null;
+  return adapter ? "local" : "none";
+}
+
+async function writeWithChrome(system, user, onStatus) {
+  const session = await LanguageModel.create({
+    initialPrompts: [{ role: "system", content: system }],
+    monitor(m) { m.addEventListener("downloadprogress", e => onStatus(`Getting Chrome's free AI ready… ${Math.round(e.loaded * 100)}%`)); },
+  });
+  onStatus("Writing your email…");
+  try { return await session.prompt(user); } finally { session.destroy?.(); }
+}
+
+async function loadLocal(onStatus) {
+  localStatus = onStatus;
+  if (localEngine) return localEngine;
+  if (!localEnginePromise) localEnginePromise = (async () => {
+    localStatus("Loading the free AI…");
+    const webllm = await import(WEBLLM_URL);
+    const adapter = await navigator.gpu.requestAdapter();
+    const id = adapter?.features.has("shader-f16") ? LOCAL_MODEL : LOCAL_MODEL.replace("q4f16_1", "q4f32_1");
+    const cached = await webllm.hasModelInCache(id).catch(() => false);
+    localEngine = await webllm.CreateMLCEngine(id, { initProgressCallback: p => localStatus(cached
+      ? `Starting the free AI… ${Math.round(p.progress * 100)}%`
+      : `First time only: downloading the free AI (about 1 GB)… ${Math.round(p.progress * 100)}%`) });
+    return localEngine;
+  })().catch(e => { localEnginePromise = null; throw e; });
+  return localEnginePromise;
+}
+async function writeLocally(system, user, onStatus) {
+  const engine = await loadLocal(onStatus);
+  onStatus("Writing your email…");
+  const r = await engine.chat.completions.create({ temperature: 0.4, max_tokens: 450,
+    messages: [{ role: "system", content: system }, { role: "user", content: user }] });
+  return r.choices?.[0]?.message?.content || "";
+}
+
+/* Small models don't always reply in JSON. Accept JSON, "Subject: ..." or plain text. */
+function parseAnyReply(text) {
+  const t = String(text || "").replace(/^```(?:json)?\s*|\s*```$/g, "").trim();
+  let [subject, body] = parseReply(t);
+  if (!subject) {
+    const m = body.match(/^\s*\**subject\**\s*:\s*(.+)$/im);
+    if (m) { subject = m[1].trim(); body = body.replace(m[0], "").trim(); }
+  }
+  body = body.replace(/^\s*\**body\**\s*:\s*/i, "").trim();
+  return [subject, body];
+}
+
+/* Small models can mix up who is writing to whom. Say it plainly, then make sure
+   the email greets the contact and is signed by the student. */
+function rolesLine(c, me) {
+  const to = fullName(c), from = me.name || "the student";
+  return `\n\nYou are writing AS ${from} (the student) TO ${to}. Start with "Hi ${to.split(" ")[0]}," and sign it "${from}". `
+    + `Do not ask ${to.split(" ")[0]} for a job; ask for a 15-minute chat about their path. `
+    + `Write the subject in sentence case (capitalize only the first word and names). `
+    + `Reply in this format:\nSubject: <subject>\n\n<email body>`;
+}
+function fixRoles(body, c, me) {
+  const first = fullName(c).split(" ")[0], from = me.name || "";
+  let b = body.replace(/^\s*(hi|hello|dear|hey)\b[^\n]*\n/i, `Hi ${first},\n`);
+  if (!/^\s*(hi|hello|dear|hey)\b/i.test(b)) b = `Hi ${first},\n\n` + b.trim();
+  if (from) b = b.replace(new RegExp("(\\n\\s*)" + fullName(c).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*$"), "$1" + from);
+  return b.trim();
+}
+
+/* One call for the page: returns { subject, body, by }. */
+async function writeEmail(c, me, onStatus) {
+  const engine = await pickEngine();
+  const user = buildUserPrompt(c, me) + toneLine(me);
+  if (engine === "openrouter") {
+    const model = store.get(KEY + "-model") || DEFAULT_MODEL;
+    onStatus("Writing your email…");
+    const [subject, body] = await callModel(c, me, store.get(KEY + "-key"), model);
+    return { subject, body, by: model };
+  }
+  if (engine === "none") throw new Error("This browser can't run the free AI. Open the app in Chrome or Edge on a laptop, or use Copy prompt.");
+  const ask = user + rolesLine(c, me);
+  const text = engine === "chrome" ? await writeWithChrome(SYSTEM_PROMPT, ask, onStatus) : await writeLocally(SYSTEM_PROMPT, ask, onStatus);
+  let [subject, body] = parseAnyReply(text);
+  if (!body) throw new Error("The AI came back empty. Try again.");
+  body = fixRoles(body, c, me);
+  return { subject, body, by: engine === "chrome" ? "Chrome's built-in AI" : "a free AI running on your computer" };
+}
+
+if (new URLSearchParams(location.search).has("test")) {
+  const out = [];
+  const check = (name, pass, detail) => out.push(`${pass ? "PASS" : "FAIL"}  ${name}${pass ? "" : "  " + JSON.stringify(detail)}`);
+  let r = parseAnyReply('```json\n{"subject": "Quick question", "body": "Hi Alex,\\nThanks!"}\n```');
+  check("Free AI reply in JSON gives subject and body", r[0] === "Quick question" && r[1] === "Hi Alex,\nThanks!", r);
+  r = parseAnyReply("Subject: Coffee chat?\n\nHi Alex,\n\nWould you have 15 minutes?\n\nBest,\nSam");
+  check("Free AI reply as 'Subject:' plus text also works", r[0] === "Coffee chat?" && r[1].startsWith("Hi Alex") && !r[1].includes("Subject"), r);
+  const fc = { first_name: "Alex", last_name: "Rivera" }, fm = { name: "Sam Lee" };
+  r = fixRoles("Hi Sam Lee,\n\nWould you have 15 minutes?\n\nBest,\nAlex Rivera", fc, fm);
+  check("Free AI draft always greets the contact and is signed by the student", r.startsWith("Hi Alex,") && r.endsWith("Sam Lee") && !r.includes("Rivera"), r);
+  const t = $("tests"), m = t.textContent.match(/(\d+) of (\d+) checks passed$/);
+  if (m) t.textContent = t.textContent.replace(/\n\n\d+ of \d+ checks passed$/, "") + "\n" + out.join("\n")
+    + `\n\n${+m[1] + out.filter(l => l.startsWith("PASS")).length} of ${+m[2] + out.length} checks passed`;
+}
