@@ -1,11 +1,14 @@
 /* ============================================================
-   Who to contact next: LinkedIn connections in, 3 people out.
-   - "Download connections" opens LinkedIn's own export page (LinkedIn
-     doesn't let other sites download it for you). The student attaches
-     the .zip LinkedIn emails them, or the Connections.csv inside it.
-     It's read in this browser and never uploaded.
-   - The top 3 by the visible rules are shown as cards: a one-line
-     "who they are" and short tags, all from saved info, no AI.
+   Who to contact next: find people, fill them in, 3 people out.
+   - Search links: LinkedIn people searches built from the setup answers
+     (e.g. NYU Stern + Investment Banking + New York). The student
+     browses LinkedIn themselves and adds people they find.
+   - "Download connections" opens LinkedIn's own export page (other
+     sites can't download it for them). Since Dec 2026 the file has only
+     names and profile links, so each person goes into a "fill in" queue:
+     open their profile, copy it, paste it here. Read in this browser only.
+   - The top 3 filled-in people by the visible rules are shown as cards:
+     a one-line "who they are" and short tags, from saved info, no AI.
    - Draft opens the draft. Save keeps them for later. Skip hides them.
      Either way the next person fills the spot, so there are always 3.
    Loaded after onboarding.js; uses S, $, esc, rank, pick, update, etc.
@@ -52,7 +55,30 @@ function personTags(c, me = S.me) {
   if (c.email) tags.push("Has email");
   return tags;
 }
-const whoNext = (n = WHO_COUNT) => rank(S.contacts.filter(c => !c.skipped && !c.saved), S.me).slice(0, n);
+/* Someone we know nothing about yet (a name from LinkedIn's file) can't be ranked fairly. */
+const hasInfo = c => !!(c.position || c.company || (c.profile_text || "").trim());
+const isOpen = c => c.status === "new" && !c.skipped && !c.saved;
+const whoNext = (n = WHO_COUNT) => rank(S.contacts.filter(c => isOpen(c) && hasInfo(c)), S.me).slice(0, n);
+const toFill = () => S.contacts.filter(c => isOpen(c) && !hasInfo(c));
+
+/* LinkedIn people searches from the setup answers. The student opens them in their own browser. */
+function searchLinks(me = S.me) {
+  const loc = (me.locations || []).find(l => l.toLowerCase() !== "remote") || "";
+  const q = [...(me.target_roles || []).slice(0, 3).map(r => ["NYU Stern", r, loc]),
+             ...(me.clubs || []).slice(0, 2).map(c => [c])];
+  if (!q.length) q.push(["NYU Stern", loc]);
+  return q.map(parts => { const words = parts.filter(Boolean);
+    return { label: words.join(" · "), url: "https://www.linkedin.com/search/results/people/?keywords=" + encodeURIComponent(words.join(" ")) }; });
+}
+
+/* The headline under their name in a pasted LinkedIn profile, e.g. "Analyst at Goldman Sachs". */
+function headlineOf(text, c) {
+  const lines = String(text || "").split("\n").map(s => s.trim()).filter(Boolean), name = fullName(c).toLowerCase();
+  const i = name ? lines.findIndex(l => l.toLowerCase().startsWith(name)) : -1;
+  if (i < 0) return "";
+  const junk = /^(he\/him|she\/her|they\/them|·|•|\d+(st|nd|rd|th)\b|contact info|message|follow|connect|more)\b|degree connection/i;
+  return lines.slice(i + 1, i + 6).find(l => l.length >= 6 && l.length <= 120 && !junk.test(l)) || "";
+}
 
 /* ---------- Actions ---------- */
 const byId = id => S.contacts.find(c => c.id === id);
@@ -61,6 +87,13 @@ function whoSave(id) { const c = byId(id); c.saved = true; c.saved_at = nowIso()
 function whoSkip(id) { const c = byId(id); c.skipped = true; c.skipped_at = nowIso(); update(); celebrate(`Skipped ${nameOf(c)}.`); }
 function whoUnsave(id) { delete byId(id).saved; update(); }
 function whoUnskip(id) { delete byId(id).skipped; update(); }
+function fillIn(id) {
+  const c = byId(id), text = ($("fill-" + id)?.value || "").trim();
+  if (!text) { $("fill-msg-" + id).textContent = "Paste their profile first."; return; }
+  c.profile_text = text;
+  if (!c.position && !c.company) c.position = headlineOf(text, c);
+  update(); celebrate(`${nameOf(c)} filled in.`);
+}
 
 /* ---------- LinkedIn file: .zip from LinkedIn or the .csv inside ---------- */
 async function csvFromZip(buf) {
@@ -80,7 +113,7 @@ async function csvFromZip(buf) {
       return await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
     throw new Error("This browser can't open that zip. Unzip it and attach Connections.csv instead.");
   }
-  throw new Error("There's no Connections.csv in that zip. On LinkedIn, make sure Connections is ticked.");
+  throw new Error("There's no Connections.csv in that zip. On LinkedIn, choose \"Download larger data archive\", which includes connections.");
 }
 async function liAttach(file) {
   if (!file) return;
@@ -91,7 +124,7 @@ async function liAttach(file) {
     const imported = parseLinkedinCsv(text);
     const [merged, added] = mergeImported(S.contacts, imported);
     S.contacts = merged; S.me.linkedin_imported = { at: nowIso(), count: imported.length }; update();
-    celebrate(added ? `${added} connections added. Here are your top 3.` : "No new connections in that file.", added >= 10);
+    celebrate(added ? `${added} connections added. Fill in a few to get suggestions.` : "No new connections in that file.", added >= 10);
     $("ranked")?.scrollIntoView({ behavior: RM ? "auto" : "smooth", block: "center" });
   } catch (e) { say(e.message); }
 }
@@ -100,27 +133,43 @@ async function liAttach(file) {
 function renderLinkedinCard() {
   const card = $("li-card"); if (!card) return;
   const info = S.me.linkedin_imported;
-  card.classList.toggle("todo", !info);
-  if (info) {
-    card.innerHTML = `<div class="row"><span class="msg" style="flex:1 1 240px"><b>✓ LinkedIn connections in.</b> ${info.count} from your file on ${new Date(info.at).toLocaleDateString()}.</span>
-      <a class="btn ghost" href="${LI_EXPORT_URL}" target="_blank" rel="noopener">Download a newer copy ↗</a>
-      <label class="btn" for="li-file">Attach file</label><input type="file" id="li-file" accept=".zip,.csv" hidden onchange="liAttach(this.files[0])"></div>
-      <p id="li-msg" class="msg"></p>`;
-    return;
-  }
+  const links = searchLinks().map(l => `<a class="btn" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>`).join("");
+  const attach = `<label class="btn" for="li-file">Attach the file</label><input type="file" id="li-file" accept=".zip,.csv" hidden onchange="liAttach(this.files[0])">`;
   card.innerHTML = `
-    <div class="card-head"><h2>Bring in your LinkedIn connections</h2><span class="muted">about 10 minutes, mostly waiting</span></div>
-    <p class="muted" style="margin-top:0">We use them to pick who you should contact. LinkedIn doesn't let other sites download them for you, so it's 3 quick steps:</p>
-    <ol class="li-steps">
-      <li><b>Click Download connections.</b> LinkedIn's "Download your data" page opens in a new tab.</li>
-      <li>Choose <b>"Want something in particular?"</b>, tick only <b>Connections</b>, and click <b>Request archive</b>. LinkedIn emails you a link, usually within 10 minutes.</li>
-      <li><b>Attach the file</b> here: the .zip from LinkedIn, or the Connections.csv inside it. You can also drop it on this box.</li>
-    </ol>
-    <div class="row"><a class="btn primary" href="${LI_EXPORT_URL}" target="_blank" rel="noopener">Download connections ↗</a>
-      <label class="btn" for="li-file">Attach the file</label><input type="file" id="li-file" accept=".zip,.csv" hidden onchange="liAttach(this.files[0])">
-      <button class="ghost" onclick="loadSample()">Try 3 sample contacts</button></div>
-    <p id="li-msg" class="msg"></p>
-    <p class="muted" style="font-size:13px;margin-bottom:0">Read in this browser, never uploaded. The file has names, companies, job titles and sometimes emails, but no schools or clubs: paste someone's profile later to check for NYU and clubs.</p>`;
+    <div class="card-head"><h2>Find people to contact</h2></div>
+    <div class="li-cols">
+      <div>
+        <h3>Search LinkedIn for alumni</h3>
+        <p class="muted">Built from your setup. Opens LinkedIn in a new tab; you browse it yourself.</p>
+        <div class="row li-links">${links}</div>
+        <p class="muted" style="margin-bottom:0">Found someone? <a href="#" onclick="openSheet('d-add');return false">Add them</a> and paste their profile.</p>
+      </div>
+      <div>
+        <h3>People you already know</h3>
+        ${info ? `<p class="msg"><b>✓ ${info.count} connections in</b> from your file on ${new Date(info.at).toLocaleDateString()}.</p>
+          <div class="row"><a class="btn ghost" href="${LI_EXPORT_URL}" target="_blank" rel="noopener">Download a newer copy ↗</a>${attach}</div>`
+        : `<ol class="li-steps">
+            <li><b>Click Download connections.</b> LinkedIn's "Download my data" page opens.</li>
+            <li>Choose <b>Download larger data archive</b> (it includes connections) and click <b>Request archive</b>. LinkedIn emails you a link; it can take up to a day.</li>
+            <li><b>Attach the .zip</b> here, or drop it on this box.</li>
+          </ol>
+          <div class="row"><a class="btn primary" href="${LI_EXPORT_URL}" target="_blank" rel="noopener">Download connections ↗</a>${attach}
+            <button class="ghost" onclick="loadSample()">Try 3 sample contacts</button></div>`}
+        <p id="li-msg" class="msg"></p>
+        <p class="muted" style="font-size:13px;margin-bottom:0">Since Dec 2026 LinkedIn's file has only names and profile links, no companies, titles or emails. You'll fill people in by pasting their profile. Read in this browser, never uploaded.</p>
+      </div>
+    </div>`;
+}
+
+function fillRow(c) {
+  const li = c.linkedin_url && !/\/in\/sample-/.test(c.linkedin_url)
+    ? `<a class="btn" href="${esc(c.linkedin_url)}" target="_blank" rel="noopener">Open profile ↗</a>` : "";
+  return `<li class="fill"><span class="avatar">${esc(initials(c))}</span>
+    <div class="li-main"><b>${esc(nameOf(c))}</b>
+      <span class="who-hint">Open their profile, select all (Cmd+A / Ctrl+A), copy, and paste it here.</span>
+      <textarea id="fill-${c.id}" rows="2" placeholder="Paste ${esc(c.first_name || "their")}'s LinkedIn profile"></textarea>
+      <div class="row who-actions">${li}<button class="primary" onclick="fillIn('${c.id}')">Add</button>
+        <button class="ghost" onclick="whoSkip('${c.id}')">Not interested</button><span id="fill-msg-${c.id}" class="msg"></span></div></div></li>`;
 }
 
 function whoCard(r) {
@@ -140,17 +189,19 @@ function whoCard(r) {
 
 function renderWho() {
   const top = whoNext();
-  const left = rank(S.contacts.filter(c => !c.skipped && !c.saved), S.me).length;
+  const fill = toFill();
   $("ranked").innerHTML = top.length ? top.map(whoCard).join("")
-    + (left < WHO_COUNT && S.contacts.length ? `<li class="empty">That's everyone left to suggest. Import more connections or add people.</li>` : "")
-    : `<li class="empty">${S.contacts.length ? "No one new to suggest. Import more connections, add people, or undo a skip below." : "Bring in your LinkedIn connections to get your top 3."}</li>`;
+    + (top.length < WHO_COUNT ? `<li class="empty">${fill.length ? "Fill in more people below to get a full 3." : "That's everyone left to suggest. Search LinkedIn or add people."}</li>` : "")
+    : `<li class="empty">${fill.length ? "Fill in a few people below and your top 3 shows up here." : S.contacts.length ? "No one new to suggest. Search LinkedIn, add people, or undo a skip below." : "Search LinkedIn or bring in your connections to get your top 3."}</li>`;
   top.forEach(r => whoSeen.add(r.id));
 
   const saved = S.contacts.filter(c => c.saved), skipped = S.contacts.filter(c => c.skipped);
   const row = (c, btns) => `<li><span class="avatar">${esc(initials(c))}</span><span class="li-main"><b>${esc(nameOf(c))}</b><span class="li-sub">${esc(describe(c))}</span></span>
     <span class="tag st-${c.status}">${label(c.status)}</span>${btns}</li>`;
   $("who-more").innerHTML =
-    (saved.length ? `<h3>Saved for later · ${saved.length}</h3><ul class="list who-small">${saved.map(c => row(c,
+    (fill.length ? `<h3>Fill in · ${fill.length} waiting</h3><p class="muted" style="margin:0 0 var(--s2)">LinkedIn's file only has names. Paste a profile and they join the ranking.</p>
+      <ul class="list who-small">${fill.slice(0, 3).map(fillRow).join("")}</ul>${fill.length > 3 ? `<p class="muted">${fill.length - 3} more after these.</p>` : ""}` : "")
+    + (saved.length ? `<h3>Saved for later · ${saved.length}</h3><ul class="list who-small">${saved.map(c => row(c,
       `<button onclick="whoDraft('${c.id}')">Draft</button><button class="ghost" onclick="whoUnsave('${c.id}')" aria-label="Remove ${esc(nameOf(c))} from saved">Remove</button>`)).join("")}</ul>` : "")
     + (skipped.length ? `<details><summary class="muted">Skipped · ${skipped.length}</summary><ul class="list who-small">${skipped.map(c => row(c,
       `<button class="ghost" onclick="whoUnskip('${c.id}')">Undo</button>`)).join("")}</ul></details>` : "");
@@ -172,7 +223,12 @@ function renderWho() {
     #who-more h3 { margin:var(--s4) 0 var(--s1); font-size:14px; }
     #who-more details { margin-top:var(--s3); } #who-more summary { cursor:pointer; }
     .who-small li { cursor:default; align-items:center; } .who-small li:hover { transform:none; }
-    .who-small button { padding:5px 12px; font-size:13px; }`;
+    .who-small button, .who-small .btn { padding:5px 12px; font-size:13px; }
+    .li-cols { display:grid; grid-template-columns:1fr 1fr; gap:var(--s5); }
+    @media (max-width:900px) { .li-cols { grid-template-columns:1fr; } }
+    .li-cols h3 { margin:0 0 var(--s1); font-size:15px; } .li-cols p { margin-top:0; }
+    .li-links { gap:var(--s2); margin-bottom:var(--s2); } .li-links .btn { font-size:13px; padding:6px 12px; }
+    .who-small li.fill { align-items:flex-start; } .fill textarea { margin-top:var(--s1); min-height:54px; }`;
   document.head.appendChild(css);
 
   const card = document.createElement("div");
@@ -186,6 +242,7 @@ function renderWho() {
   const more = document.createElement("div"); more.id = "who-more";
   $("ranked").after(more);
 
+  draftTopPick = function () { const top = whoNext(1)[0]; if (top) whoDraft(top.id); };
   const prevRender = render;
   render = function () { prevRender(); if (!$("app").hidden) { renderLinkedinCard(); renderWho(); } };
   render();
@@ -204,13 +261,24 @@ function renderWho() {
     check("A consultant gets 'Field: Consulting' and 'Has email', and no made-up NYU tag",
       tags.includes("Field: Consulting") && tags.includes("Has email") && !tags.some(t => t.includes("NYU")), tags);
     check("One-line description comes from title and company", describe(alex) === "Investment Banking Analyst at Goldman Sachs", describe(alex));
-    const saved = S; S = { me: ME, contacts: ["A", "B", "C", "D", "E"].map(n => newContact({ first_name: n })) };
+    const saved = S; S = { me: ME, contacts: ["A", "B", "C", "D", "E"].map(n => newContact({ first_name: n, company: "Firm " + n })) };
     const saved_ids = S.contacts.map(c => c.id), first = whoNext().map(r => r.id);
     S.contacts[0].skipped = true; S.contacts[1].saved = true;
     const after = whoNext().map(r => r.id);
     S = saved;
     check("Skip and Save each free a spot, and the next person fills it (still 3)",
       first.length === 3 && after.join() === [2, 3, 4].map(i => saved_ids[i]).join(), { first, after });
+    const bare = newContact({ first_name: "Sam", last_name: "Park", linkedin_url: "https://www.linkedin.com/in/x" });
+    S = { me: ME, contacts: [bare, newContact({ first_name: "Kim", company: "Lazard" })] };
+    const filledOnly = whoNext().map(r => r.id), waiting = toFill().map(c => c.id);
+    S = saved;
+    check("Names-only people from LinkedIn's file wait in 'Fill in', not the top 3",
+      filledOnly.length === 1 && waiting.length === 1 && waiting[0] === bare.id, { filledOnly, waiting });
+    const h = headlineOf("Sam Park\nHe/Him\n· 1st\nAnalyst at Evercore | NYU Stern '24\nNew York, New York", bare);
+    check("Fill-in reads the headline under their name", h === "Analyst at Evercore | NYU Stern '24", h);
+    const links = searchLinks(ME);
+    check("Search links use NYU Stern, the target role and the city",
+      links[0].label === "NYU Stern · Investment Banking · New York" && links[0].url.endsWith("NYU%20Stern%20Investment%20Banking%20New%20York"), links[0]);
     const zip = Uint8Array.from(atob("UEsDBBQAAAAIADKwhF07yZQSnwAAAMIAAAAoAAAAQmFzaWNfTGlua2VkSW5EYXRhRXhwb3J0L0Nvbm5lY3Rpb25zLmNzdjXKQQrCQAxA0f2cYug6Wu3CRXdVVASxoniA0AkanMmUJlh7ewVx9/m8UzbS2hXvwrkdD2r+hIngiP+6XY6wTcjRNyEMpAqbnHqUCc5Z2TjLd4hQZxR8K66J9IYLv2hAeJj1WpflOI7zyPKkwDLvcipZSsXUR5rhl8+GH4d9jiGh+Ct2D4WDvEgtkZhfozxZ7r4RjJMaLCvfduarRbVyH1BLAwQUAAAACAAysIRdXG49zBIAAAAQAAAACwAAAFByb2ZpbGUuY3N2c8ssKi5R8EvMTeUKSS0u4QIAUEsBAhQDFAAAAAgAMrCEXTvJlBKfAAAAwgAAACgAAAAAAAAAAAAAAIABAAAAAEJhc2ljX0xpbmtlZEluRGF0YUV4cG9ydC9Db25uZWN0aW9ucy5jc3ZQSwECFAMUAAAACAAysIRdXG49zBIAAAAQAAAACwAAAAAAAAAAAAAAgAHlAAAAUHJvZmlsZS5jc3ZQSwUGAAAAAAIAAgCPAAAAIAEAAAAA"), ch => ch.charCodeAt(0));
     let fromZip = [];
     try { fromZip = parseLinkedinCsv(await csvFromZip(zip.buffer)); } catch (e) { fromZip = [String(e.message)]; }
