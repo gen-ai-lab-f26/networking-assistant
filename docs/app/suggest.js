@@ -90,7 +90,7 @@ function headlineOf(text, c) {
    "View Jane Doe's profile" or "Member's name" lines, or, failing those, a
    name line followed by a job headline. Returns [{first_name, last_name,
    position, company, headline, location}]. */
-const PASTE_JUNK = /^(•|·)?\s*(1st|2nd|3rd\+?|3rd)\b|degree connection|^(connect|message|follow|following|pending|save|more|view|send|withdraw|remove connection|premium|verified|status is|member’s occupation|member's occupation|member’s name|member's name|connected on|mutual connection|followers?|he\/him|she\/her|they\/them|open to work|hiring|provides services|current:|past:|summary:|skills:|.*shared connection|.*other mutual)/i;
+const PASTE_JUNK = /^(•|·)?\s*(1st|2nd|3rd\+?|3rd)\b|degree connection|^(connect|message|follow|following|pending|save|more|view|send|withdraw|remove connection|premium|verified|status is|member’s occupation|member's occupation|member’s name|member's name|connected on|mutual connection|followers?|he\/him|she\/her|they\/them|open to work|hiring|provides services|current:|past:|summary:|skills:|.*shared connection|.*other mutual|.*mutual connections?$|.*\bfollowers$|are these results helpful|your feedback helps)/i;
 const HEADLINE_WORDS = /\b(at|@|analyst|associate|intern|manager|director|vp|vice president|partner|founder|engineer|consultant|student|candidate|banker|trader|investor|principal|lead|head|officer|ceo|cfo|coo|president|specialist|advisor|recruit|stern|nyu|university|\|)\b/i;
 const looksLikeName = l => l.length <= 45 && !/\d|@|\||:/.test(l) && /^[A-Z][\p{L}'’.\-]*( [A-Z(][\p{L}'’.\-)]*){1,3}$/u.test(l) && !HEADLINE_WORDS.test(l) && !PASTE_JUNK.test(l);
 const looksLikePlace = l => l.length <= 60 && /(,|\barea\b|metropolitan|new york|london|san francisco|boston|chicago|hong kong|remote|united states)/i.test(l) && !/\bat\b|\|/.test(l);
@@ -99,11 +99,21 @@ function splitHeadline(h) {
   if (m) return [m[1].trim(), m[2].trim()];
   return [h.split(/\s*[|•]\s*/)[0].trim(), ""];
 }
+/* LinkedIn's one-line summary, e.g. "MBA Candidate at NYU Stern ..., currently Investment
+   Banking Associate at Bank of America since July 2025" -> [title, company] of the current job. */
+function jobFromSummary(t) {
+  const end = "(?=\\s+(?:in|since|for|from|with|focused|after)\\b|[,;.]|$)";
+  const m = t.match(new RegExp("currently (?:an? )?(.+?) at (.+?)" + end, "i")) || t.match(new RegExp("^(.+?) at (.+?)" + end, "i"));
+  return m && m[1].length <= 80 && m[2].length <= 60 ? [m[1].trim(), m[2].trim()] : null;
+}
 function parsePeoplePaste(text) {
-  const lines = String(text || "").replace(/\r/g, "").split("\n").map(l => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+  const lines = String(text || "").replace(/\r/g, "").split("\n").map(l => l.replace(/[\s ]+/g, " ").trim()).filter(Boolean);
   const anchors = [];
   lines.forEach((l, i) => {
-    let m = l.match(/^View (.+?)[’']s? profile$/i);
+    // Search results today: "Jane Doe • 2nd" (the name and connection degree on one line).
+    let m = l.match(/^(.+?)\s*[•·]\s*(1st|2nd|3rd\+?)$/i);
+    if (m && !/^(•|·)/.test(l)) { anchors.push([i, m[1].trim()]); return; }
+    m = l.match(/^View (.+?)[’']s? profile$/i);
     if (m) { anchors.push([i, m[1].trim()]); return; }
     if (/^member[’']s name$/i.test(l) && lines[i + 1]) anchors.push([i + 1, lines[i + 1]]);
   });
@@ -113,18 +123,22 @@ function parsePeoplePaste(text) {
     if (next && HEADLINE_WORDS.test(next) && !looksLikeName(next)) anchors.push([i, l]);
   });
   const seen = new Set(), people = [];
-  for (const [i, rawName] of anchors) {
+  anchors.forEach(([i, rawName], k) => {
     const name = rawName.replace(/\s*\(.*?\)\s*/g, " ").replace(/,.*$/, "").trim();
     const key = name.toLowerCase();
-    if (!name || seen.has(key) || !/\s/.test(name)) continue;
+    if (!name || seen.has(key) || !/\s/.test(name)) return;
     seen.add(key);
-    const after = lines.slice(i + 1, i + 9).filter(x => !PASTE_JUNK.test(x) && x.toLowerCase() !== key && !x.toLowerCase().startsWith("view " + key));
-    const headline = after.find(x => !looksLikePlace(x) && x.length >= 3) || "";
+    // Only read this person's own lines: up to the next person.
+    const stop = Math.min(k + 1 < anchors.length ? anchors[k + 1][0] : lines.length, i + 10);
+    const after = lines.slice(i + 1, stop).filter(x => !PASTE_JUNK.test(x) && x.toLowerCase() !== key && !x.toLowerCase().startsWith("view " + key));
+    const headline = after.find(x => !looksLikePlace(x) && x.length >= 3 && x.length <= 140) || "";
     const location = after.slice(after.indexOf(headline) + 1, after.indexOf(headline) + 3).find(looksLikePlace) || "";
-    const [position, company] = headline ? splitHeadline(headline) : ["", ""];
+    const summary = after.find(x => x !== headline && x.length > 80) || "";
+    let [position, company] = headline ? splitHeadline(headline) : ["", ""];
+    if (!company && summary) [position, company] = jobFromSummary(summary) || [position, company];
     const parts = name.split(" ");
-    people.push({ first_name: parts[0], last_name: parts.slice(1).join(" "), position, company, headline, location });
-  }
+    people.push({ first_name: parts[0], last_name: parts.slice(1).join(" "), position, company, headline, location, summary });
+  });
   return people;
 }
 function addFromPaste() {
@@ -132,7 +146,7 @@ function addFromPaste() {
   const found = parsePeoplePaste(box.value);
   if (!found.length) { say("We couldn't find any people in that. Copy the whole results page (Cmd+A, then Cmd+C) and paste again."); return; }
   const contacts = found.map(p => newContact({ first_name: p.first_name, last_name: p.last_name, position: p.position, company: p.company,
-    profile_text: [p.headline, p.location].filter(Boolean).join("\n") }));
+    profile_text: [p.headline, p.location, p.summary].filter(Boolean).join("\n") }));
   const [merged, added] = mergeImported(S.contacts, contacts);
   S.contacts = merged; update();
   say(`Found ${found.length} people, added ${added}${found.length - added ? ` (${found.length - added} already saved)` : ""}.`);
@@ -353,6 +367,16 @@ function renderWho() {
     check("One paste of the Connections page reads every connection", ppl.length === 2 && ppl[0].company === "McKinsey & Company" && ppl[1].position === "Product Manager", ppl);
     ppl = parsePeoplePaste("Alumni\nMaria Gomez\n· 2nd\nVice President at JPMorgan Chase\nKevin Wu\n· 3rd\nNYU Stern MBA Candidate");
     check("Plain name-then-headline pages work too (the alumni page)", ppl.length === 2 && ppl[0].company === "JPMorgan Chase" && ppl[1].headline === "NYU Stern MBA Candidate", ppl);
+    const REAL = "People\n1st\n2nd\n3rd+\nAll filters\nMia Tran  • 1st\nInvestment Banking Analyst at UBS\nNew York, New York, United States\nMessage\nInvestment Banking Analyst at UBS in New York for the last 5 months, with an NYU Stern School of Business BS. You both went to NYU Stern School of Business.\nAl Vega, Bo Kim & 34 other mutual connections\nRay P.  • 2nd\nMorgan Stanley M&A | NYU Stern\nNew York, New York, United States\nConnect\nIncoming Investment Banking Analyst at Morgan Stanley in New York, in the Mergers & Acquisitions Group; NYU Stern School of Business.\nAl Vega is a mutual connection\n · 3,720 followers\nLia Ono\nLia Ono • 2nd\nInvestment Banking Analyst @ Perella Weinberg Partners | NYU Stern\nNew York, New York, United States\nFollow\nAre these results helpful?\n1\n2\nNext";
+    ppl = parsePeoplePaste(REAL);
+    check("Today's LinkedIn search page (\"Name • 2nd\" lines) gives every person with title, company, city and summary",
+      ppl.length === 3 && ppl[0].first_name === "Mia" && ppl[0].company === "UBS" && ppl[0].location === "New York, New York, United States"
+      && ppl[0].summary.includes("NYU Stern") && ppl[1].last_name === "P." && ppl[1].headline === "Morgan Stanley M&A | NYU Stern"
+      && ppl[2].company === "Perella Weinberg Partners" && ppl[2].position === "Investment Banking Analyst"
+      && ppl[1].company === "Morgan Stanley" && ppl[1].position === "Incoming Investment Banking Analyst", ppl);
+    check("When the headline has no company, the current job comes from LinkedIn's summary line",
+      JSON.stringify(jobFromSummary("MBA Candidate at NYU Stern School of Business from August 2023 to May 2025, currently Investment Banking Associate at Bank of America since July 2025.")) === JSON.stringify(["Investment Banking Associate", "Bank of America"]),
+      jobFromSummary("MBA Candidate at NYU Stern School of Business from August 2023 to May 2025, currently Investment Banking Associate at Bank of America since July 2025."));
     check("Text with no people adds no one", parsePeoplePaste("Hello world\nThis is not a LinkedIn page").length === 0);
     const t = $("tests"), m = t.textContent.match(/(\d+) of (\d+) checks passed$/);
     const passed = out.filter(l => l.startsWith("PASS")).length;
