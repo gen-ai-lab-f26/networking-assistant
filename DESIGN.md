@@ -2,27 +2,6 @@
 
 The website should feel like a polished student-built product with a clear NYU identity, not an admin portal. Each screen should be scannable in 5 seconds.
 
-## Look: modeled on nyu.edu
-
-As of Dec 4 the site follows the look of www.nyu.edu, measured from its live styles:
-
-- **Top bar:** solid NYU Violet `#57068C` with white text. The footer is dark violet `#330662`.
-- **Page and text:** white page, near-black text `#0B0B0B`, grey text `#595959`.
-- **Type:** Helvetica Neue / Helvetica / Arial. NYU's own font, Perstare, is licensed, and this stack is what nyu.edu falls back to.
-  - Headlines are huge, uppercase, weight 900, with tight letter spacing.
-  - Section titles are bold, 22–28px.
-- **Boxes:** flat, no shadows.
-  - Sections are separated by thin `#E4E4E4` rules.
-  - Summary boxes use light-grey `#F7F7F7` panels.
-  - Featured items get a 4px violet top bar.
-- **Buttons:** square, 3px corners, 12px × 16px padding, regular weight.
-  - Primary buttons are violet and turn `#330662` on hover.
-  - Secondary buttons have a violet outline.
-  - Text links are bold with " ›".
-- **Not official:** no NYU logo or wordmark is used. The footer says this is a student project and not an official NYU website.
-
-The tokens below still apply. The nyu.edu block at the end of the page's CSS overrides the type, corners, shadows and card frames.
-
 ## Color tokens
 
 | Token | Light | Dark | Use |
