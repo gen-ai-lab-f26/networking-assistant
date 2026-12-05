@@ -12,7 +12,7 @@
      ============================================================ */
   :root {
     --violet:#57068c; --uv:#8900e1; --flame:#f5a623; --flame-hi:#ffe08a;
-    --bg:#faf8fc; --card:#ffffff; --ink:#1e1428; --muted:#5e5668; --line:#e7e1ee;
+    --bg:#ffffff; --card:#ffffff; --frame:#57068c; --ink:#1e1428; --muted:#5e5668; --line:#e7e1ee;
     --accent:#57068c; --accent-fill:#57068c; --accent-soft:#f3ebfa; --on-accent:#fff;
     --bad:#b42318; --badbg:#fef3f2; --ok:#067647; --okbg:#ecfdf3;
     --shadow:0 1px 2px rgba(30,20,40,.06), 0 4px 16px rgba(87,6,140,.06);
@@ -25,7 +25,7 @@
     --ease:cubic-bezier(.2,.8,.2,1); --spring:cubic-bezier(.34,1.56,.64,1);
   }
   [data-theme="dark"] {
-    --bg:#120a1a; --card:#1c1226; --ink:#f4eefa; --muted:#b9aec6; --line:#2f2340;
+    --bg:#120a1a; --card:#1c1226; --frame:#8900e1; --ink:#f4eefa; --muted:#b9aec6; --line:#2f2340;
     --accent:#c99bff; --accent-fill:#8900e1; --accent-soft:#2a1a3d;
     --bad:#fda29b; --badbg:#3a1418; --ok:#75e0a7; --okbg:#0e2a1c;
     --shadow:0 1px 2px rgba(0,0,0,.4); --shadow-lift:0 8px 28px rgba(137,0,225,.28);
@@ -81,7 +81,7 @@
   main { max-width:1180px; margin:0 auto; padding:var(--s4); }
   .grid { display:grid; gap:var(--s4); }
   @media (min-width:900px) { .grid { grid-template-columns:minmax(300px, 400px) 1fr; align-items:start; } .grid > .col:last-child { position:sticky; top:76px; } }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:var(--s4) var(--s5); margin-bottom:var(--s4); box-shadow:var(--shadow);
+  .card { background:var(--card); border:1.5px solid var(--frame); border-radius:var(--r); padding:var(--s4) var(--s5); margin-bottom:var(--s4); box-shadow:var(--shadow);
           transition:transform var(--base) var(--ease), box-shadow var(--base) var(--ease); }
   .card.lift:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); }
   .card-head { display:flex; align-items:baseline; justify-content:space-between; gap:var(--s2); }
@@ -151,6 +151,7 @@
   .map .s-0 circle { fill:#b9aec6; } .map .s-1 circle { fill:var(--uv); } .map .s-2 circle { fill:var(--flame); }
   .map .node.sel circle { stroke:var(--ink); stroke-width:2.5; }
   .map .you { fill:var(--accent-fill); } .map .you-t { fill:var(--on-accent); font:700 11px var(--font-ui); text-anchor:middle; }
+  .map .map-empty { fill:var(--muted); font:13px var(--font-ui); text-anchor:middle; }
   .legend { display:flex; gap:var(--s3); justify-content:center; flex-wrap:wrap; font-size:12px; color:var(--muted); margin-top:var(--s2); }
   .legend i { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:4px; vertical-align:middle; }
   @keyframes pop { from { transform:scale(0); opacity:0; } to { transform:scale(1); opacity:1; } }
@@ -308,6 +309,11 @@
     <div class="grid">
       <div class="col">
         <div class="card" id="start" hidden></div>
+        <div class="card" id="map-card">
+          <div class="card-head"><h2>Your network map</h2><span class="muted" id="map-count"></span></div>
+          <div id="map"></div>
+          <div class="legend"><span><i style="background:#b9aec6"></i>Not contacted</span><span><i style="background:var(--uv)"></i>Emailed</span><span><i style="background:var(--flame)"></i>Chatted</span></div>
+        </div>
         <div class="card">
           <div class="card-head"><h2>Up next</h2><span class="muted" id="due-count"></span></div>
           <ul class="list" id="reminders"></ul>
@@ -316,11 +322,6 @@
           <div class="card-head"><h2>Who to contact next</h2></div>
           <p class="muted" style="margin:0 0 var(--s2)">NYU alum +3 · same club +2 · target role +2 · has email +1</p>
           <ul class="list" id="ranked"></ul>
-        </div>
-        <div class="card" id="map-card">
-          <div class="card-head"><h2>Your network map</h2><span class="muted" id="map-count"></span></div>
-          <div id="map"></div>
-          <div class="legend"><span><i style="background:#b9aec6"></i>Not contacted</span><span><i style="background:var(--uv)"></i>Emailed</span><span><i style="background:var(--flame)"></i>Chatted</span></div>
         </div>
         <div class="card">
           <div class="card-head"><h2>Everyone</h2><span class="muted" id="all-count"></span></div>
@@ -671,7 +672,7 @@ function renderStats() {
 
 function renderStart() {
   const show = !S.contacts.length;
-  $("start").hidden = !show; $("map-card").hidden = !S.contacts.length;
+  $("start").hidden = !show; 
   if (show) $("start").innerHTML = `<div class="empty-state">${bobcat("sleepy")}<h2>It's quiet in here.</h2>
     <p>Add one person you'd like to meet, or bring in your LinkedIn connections.</p>
     <div class="row" style="justify-content:center"><button class="primary" onclick="openSheet('d-add')">+ Add contact</button>
@@ -698,7 +699,7 @@ function renderMap() {
   $("map-count").textContent = S.contacts.length > shown ? `showing ${shown}` : "";
   $("map").innerHTML = `<svg class="map" viewBox="0 0 320 320" role="group" aria-label="Network map: inner ring chatted, middle emailed, outer not contacted">
     ${rings.map(r => `<circle class="ring" cx="${C}" cy="${C}" r="${r.r}"/>`).join("")}${lines}
-    <circle class="you" cx="${C}" cy="${C}" r="20"/><text class="you-t" x="${C}" y="${C + 4}">You</text>${nodes}</svg>`;
+    <circle class="you" cx="${C}" cy="${C}" r="20"/><text class="you-t" x="${C}" y="${C + 4}">You</text>${nodes}${shown ? "" : `<text class="map-empty" x="${C}" y="${C + 46}">Add people and watch your map grow</text>`}</svg>`;
 }
 
 function renderEveryone() {
@@ -979,7 +980,7 @@ function runChecks() {
 }
 if (new URLSearchParams(location.search).has("test")) { $("tests-card").hidden = false; $("tests").textContent = runChecks(); }
 
-applyTheme(store.get(KEY + "-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+applyTheme(store.get(KEY + "-theme") || "light");
 $("brand-torch").innerHTML = torch("", 4); $("hero-torch").innerHTML = torch("lit", 4); $("hero-arch").innerHTML = ARCH;
 render();
 if ("IntersectionObserver" in window) {
