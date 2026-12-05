@@ -4,8 +4,8 @@
    2. Resume: upload a PDF or .txt, or paste it. Read in this browser only.
    3. "Anything we should know about you": copy a prompt into the AI chat
       you use most, paste its answer back.
-   Everything is saved in S.me (this browser only). Skippable; reopen it
-   from About me → "Redo setup".
+   Everything is saved in S.me (this browser only). Skippable. The main page
+   shows the 3 steps at the top until all are done; each opens from there.
    Loaded after the main script, so it uses S, $, esc, list and update.
    ============================================================ */
 const ROLE_OPTIONS = ["Investment Banking", "Sales & Trading", "Private Equity", "Asset Management", "Hedge Funds",
@@ -20,6 +20,28 @@ Only include things you actually know about me. If you don't know something, lea
 const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
 
 let obStep = 0;
+
+/* The 3 steps as shown on the main page: [title, what it's for, is it done?] */
+const OB_STEPS = [
+  ["Job goals", "Pick the roles and cities you're recruiting for", me => (me.target_roles || []).length > 0],
+  ["Resume", "Upload it so drafts can use your real experience and GPA", me => !!me.resume_text],
+  ["About you", "Copy our prompt into ChatGPT (or any AI chat) and paste its answer back", me => !!me.about_me],
+];
+function setupCardHtml() {
+  const done = OB_STEPS.map(s => s[2](S.me)), n = done.filter(Boolean).length;
+  if (n === 3) return `<div class="row"><span class="msg" style="color:var(--ok)"><b>✓ Profile set up.</b> ${esc(obSummary())}</span><button onclick="openOnboarding()">Edit</button></div>`;
+  return `<h2>First, set up your profile <span class="muted" style="font-weight:normal">(${n} of 3 done, about 5 minutes)</span></h2>
+    <p class="muted" style="margin-top:0">Drafts, the fact check and "Who to contact next" all use this. Without it, drafts can't say anything true about you.</p>
+    <div class="setup-steps">${OB_STEPS.map(([title, what], i) => `<div class="setup-step ${done[i] ? "done" : ""}">
+      <div class="setup-num">${done[i] ? "✓" : i + 1}</div>
+      <div class="setup-text"><b>${title}</b><br><span class="muted">${what}</span></div>
+      <button class="${done[i] ? "" : "primary"}" onclick="openOnboarding(${i})">${done[i] ? "Edit" : "Start"}</button></div>`).join("")}</div>`;
+}
+function obRenderCard() {
+  const card = $("setup-card"); if (!card) return;
+  card.classList.toggle("todo", !OB_STEPS.every(s => s[2](S.me)));
+  card.innerHTML = setupCardHtml();
+}
 
 /* GPA like "GPA: 3.85", "GPA 3.8/4.0", "3.7 GPA". Returns "" if none. */
 function findGpa(text) {
@@ -153,7 +175,16 @@ function obSummary() {
     .chips { display:flex; flex-wrap:wrap; gap:6px; }
     .chip { display:inline-flex; align-items:center; gap:5px; margin:0; padding:4px 10px; border:1px solid var(--line); border-radius:16px; font-size:13px; color:var(--ink); cursor:pointer; }
     .chip input { width:auto; margin:0; }
-    .chip:has(input:checked) { border-color:var(--accent); background:#f3ebf9; }`;
+    .chip:has(input:checked) { border-color:var(--accent); background:#f3ebf9; }
+    #setup-card { grid-column:1 / -1; margin-bottom:0; }
+    #setup-card.todo { border:2px solid var(--accent); }
+    .setup-steps { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; }
+    @media (max-width: 800px) { .setup-steps { grid-template-columns:1fr; } }
+    .setup-step { display:flex; align-items:center; gap:10px; padding:10px; border:1px solid var(--line); border-radius:8px; }
+    .setup-step.done { background:var(--okbg); border-color:#abefc6; }
+    .setup-text { flex:1; font-size:14px; }
+    .setup-num { flex:0 0 28px; height:28px; border-radius:50%; background:var(--accent); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:600; }
+    .setup-step.done .setup-num { background:var(--ok); }`;
   document.head.appendChild(css);
   const wrap = document.createElement("div");
   wrap.id = "ob"; wrap.hidden = true;
@@ -165,6 +196,11 @@ function obSummary() {
     </p></div>`;
   document.body.appendChild(wrap);
 
+  // The 3 steps on the main page, above everything else, until they're done.
+  const card = document.createElement("div");
+  card.className = "card"; card.id = "setup-card";
+  document.querySelector("main").prepend(card);
+
   // "Redo setup" in About me, with a one-line summary that refreshes on every render.
   const me = $("d-me");
   if (me) {
@@ -172,7 +208,7 @@ function obSummary() {
     p.innerHTML = `<span id="ob-summary" class="muted"></span><br><button onclick="openOnboarding()" style="margin-top:6px">Redo setup: job goals, resume, AI profile</button>`;
     me.querySelector("summary").after(p);
     const oldRender = render;
-    render = function () { oldRender(); $("ob-summary").textContent = obSummary(); };
+    render = function () { oldRender(); $("ob-summary").textContent = obSummary(); obRenderCard(); };
     render();
   }
 
