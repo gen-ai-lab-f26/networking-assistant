@@ -81,7 +81,7 @@
 
   /* Layout */
   main { max-width:1180px; margin:0 auto; padding:var(--s4); }
-  .grid { display:grid; gap:var(--s4); }
+  .grid { display:grid; gap:var(--s4); } .grid > *, .li-cols > * { min-width:0; }
   @media (min-width:900px) { .grid { grid-template-columns:minmax(300px, 400px) 1fr; align-items:start; } .grid > .col:last-child { position:sticky; top:76px; } }
   .card { background:var(--card); border:1.5px solid var(--frame); border-radius:var(--r); padding:var(--s4) var(--s5); margin-bottom:var(--s4); box-shadow:var(--shadow);
           transition:transform var(--base) var(--ease), box-shadow var(--base) var(--ease); }
@@ -96,7 +96,11 @@
   ul.list li:hover { background:var(--accent-soft); transform:translateX(2px); }
   ul.list li.sel { border-color:var(--accent); background:var(--accent-soft); }
   ul.list li.empty { cursor:default; color:var(--muted); } ul.list li.empty:hover { background:none; transform:none; }
-  .li-main { flex:1; min-width:0; } .li-main b { display:block; } .li-sub { font-size:13px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .li-main { flex:1 1 8em; min-width:0; }
+  ul.list li { flex-wrap:wrap; row-gap:var(--s1); }
+  .li-acts { display:flex; align-items:center; gap:var(--s2); margin-left:auto; } .li-acts .tag { margin:0; }
+  .li-main > b, .li-sub { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .li-sub { font-size:13px; color:var(--muted); }
+  ul.list li > :not(.li-main) { flex:none; } .tag { white-space:nowrap; }
   .avatar { flex:0 0 auto; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; font:700 13px var(--font-ui);
             color:var(--on-accent); background:linear-gradient(135deg, var(--violet), var(--uv)); }
   .avatar.lg { width:56px; height:56px; font-size:19px; }
@@ -421,7 +425,7 @@
 </div>
 <div id="toast" aria-live="polite"></div>
 
-<script src="factcheck.js?v=2026-12-06f"></script>
+<script src="factcheck.js?v=2026-12-06g"></script>
 <script>
 /* ============================================================
    Contacts, LinkedIn CSV import, ranking and reminders.
@@ -762,9 +766,9 @@ function renderEveryone() {
   $("all-count").textContent = S.contacts.length ? String(S.contacts.length) : "";
   $("everyone").innerHTML = people.map(c =>
     `<li class="${c.id === selected ? "sel" : ""}" onclick="pick('${c.id}')"><span class="avatar">${esc(initials(c))}</span>
-     <span class="li-main"><b>${esc(nameOf(c))}</b><span class="li-sub">${esc(c.company)}</span></span><span class="tag st-${c.status}">${label(c.status)}</span>
+     <span class="li-main" title="${esc(nameOf(c))}${c.company ? " · " + esc(c.company) : ""}"><b>${esc(nameOf(c))}</b><span class="li-sub">${esc(c.company)}</span></span><span class="li-acts"><span class="tag st-${c.status}">${label(c.status)}</span>
      <a class="in-link" href="${esc(liHref(c)[0])}" target="_blank" rel="noopener" onclick="event.stopPropagation()" aria-label="${esc(liHref(c)[1])}: ${esc(nameOf(c))}" title="${esc(liHref(c)[1])}">in ↗</a>
-     <button class="ghost row-del" onclick="event.stopPropagation();deleteContact('${c.id}')" aria-label="Delete ${esc(nameOf(c))}" title="Delete">✕</button></li>`).join("")
+     <button class="ghost row-del" onclick="event.stopPropagation();deleteContact('${c.id}')" aria-label="Delete ${esc(nameOf(c))}" title="Delete">✕</button></span></li>`).join("")
     || `<li class="empty">${q ? "No match." : "No contacts yet."}</li>`;
 }
 
@@ -1152,9 +1156,9 @@ if ("IntersectionObserver" in window) {
   document.querySelectorAll(".reveal").forEach((el, i) => { el.style.transitionDelay = i * 80 + "ms"; io.observe(el); });
 } else document.querySelectorAll(".reveal").forEach(el => el.classList.add("in"));
 </script>
-<script src="onboarding.js?v=2026-12-06f"></script>
-<script src="suggest.js?v=2026-12-06f"></script>
-<script src="ai.js?v=2026-12-06f"></script>
+<script src="onboarding.js?v=2026-12-06g"></script>
+<script src="suggest.js?v=2026-12-06g"></script>
+<script src="ai.js?v=2026-12-06g"></script>
 <script>
 /* The Bobcat guides the setup: waves hello, then cheers you on. */
 const _obRender = obRender;
