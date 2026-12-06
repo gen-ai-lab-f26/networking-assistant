@@ -5,15 +5,15 @@
 
 For NYU students recruiting for internships: keep every networking contact in one place, write accurate personal cold emails in minutes, and never miss a thank-you or follow-up.
 
-[See it work](#see-it-work) · [Try it]([link once the app is live]) · [Code](https://github.com/gen-ai-lab-f26/networking-assistant)
+[See it work](#see-it-work) · [Try it](https://gen-ai-lab-f26.github.io/networking-assistant/app/) · [Code](https://github.com/gen-ai-lab-f26/networking-assistant)
 
 ## Who it's for
 
-**The person:** An NYU sophomore recruiting right now for summer 2027 finance or consulting internships, who has to reach out to dozens of alumni and professionals. We test with 4–5 friends and classmates who are recruiting now.
+**The person:** An NYU sophomore recruiting right now for summer 2027 banking, consulting or tech internships, who has to reach out to dozens of alumni and professionals. We test with 4–5 friends and classmates who are recruiting now.
 
 **Today:** They search LinkedIn for alumni, copy names into a spreadsheet (or don't), write each cold email from scratch or get a generic one from ChatGPT, fix the details by hand, forget who replied and when to follow up, and write thank-you notes from memory days later.
 
-**With Networking Assistant:** They import their LinkedIn connections or paste a profile, see who to contact first, and get a short personalized draft with every fact checked against the saved profile. Sent emails and coffee chats are logged automatically, and the app shows who needs a thank-you or follow-up and when.
+**With Networking Assistant:** They import their LinkedIn connections or paste a profile, see who to contact first, and get a short personalized draft with every fact checked against the saved profile. After sending, one click marks the email as sent, coffee chats are logged in the same tracker, and the app shows who needs a thank-you or follow-up and when.
 
 ## See it work
 
@@ -23,11 +23,11 @@ For NYU students recruiting for internships: keep every networking contact in on
 
 ## How it works
 
-1. **In:** LinkedIn connections (the official CSV export) or a pasted profile, plus the student's own background. The student picks which fields to track per contact (for example title, hobby, how we met).
-2. **The AI:** drafts a short personalized email or LinkedIn note from the saved profile, and turns coffee chat notes into suggested field values and a thank-you note.
+1. **In:** a LinkedIn profile link, a copied page of LinkedIn search results, or the official connections CSV, plus the student's own background (job goals, resume and an AI-written summary). The student picks which fields to track per contact (for example title, hobby, how we met).
+2. **The AI:** drafts a short personalized cold email from the saved profile. Apollo looks up a work email, title and past jobs when the student clicks. [Not built yet: turning coffee chat notes into suggested field values and a thank-you note.]
 3. **Code checks:** every name, company, role and school in a draft is checked against the saved profile; anything unsupported is flagged and blocked. Who to contact first is ranked by visible rules (NYU alum, same club, target role).
-4. **A person approves:** the student edits every draft and sends it themselves; the app never sends anything. AI-suggested field values stay "suggested" until the student confirms them.
-5. **Out:** a ready-to-send draft, and a tracker that updates itself when the student emails a contact or has a coffee chat on their calendar.
+4. **A person approves:** the student edits every draft and sends it themselves; the app never sends anything. The student decides whether to trust an Apollo email (we say when Apollo isn't sure).
+5. **Out:** a ready-to-send draft that opens in Gmail, Outlook or the Mail app, and a tracker where the student marks each email sent and logs each chat, with thank-you and follow-up reminders. Nothing is logged from Gmail or a calendar automatically.
 
 ## Your data
 
