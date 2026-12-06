@@ -19,6 +19,7 @@ The page is white by default with NYU Violet card frames (`--frame`). Dark mode 
 
 - **Display:** system serif (New York on Apple devices, then Iowan Old Style, Palatino, Georgia), used for headlines, numbers and names. There are no web fonts, so nothing is loaded from other sites.
 - **UI:** system sans.
+- **Mono:** system mono (SF Mono, Menlo), only for small `// labels`, chips and stat labels.
 - **Scale:** 12 / 13 / 14 / 16 / 20 / 24 / 28–34 / 32–52 px (the hero uses `clamp`).
 - **Section labels:** 13px uppercase.
 
@@ -55,6 +56,19 @@ Every animation runs under 500ms except celebrations and the ambient flame. `pre
 1. **Torch level.** Your status changes, notes and follow-ups from the last 7 days brighten the torch: Unlit → Spark → Glow → Bright → Blazing. A streak counter sits next to it.
 2. **Network map.** Contacts move inward as you network: outer ring not contacted, middle emailed, inner chatted. New people pop in, and clicking a dot opens that person.
 3. **The status bar.** One tap moves someone along New → Drafted → Sent → Replied → Chat set → Chatted → Thanked. Real milestones get a Bobcat cheer and confetti, and the reminders update on their own.
+
+## The stage (dark dot-matrix panels)
+
+Used in two places only: the landing hero and the dashboard greeting. Everything else stays white so content is easy to read.
+
+- **What it shows:** violet light threads converge on a flickering torch flame, meaning your network meeting at a coffee chat. They're drawn on a coarse 5px grid with thin dark gaps, so it reads as an LED or ASCII dot-matrix.
+- **On top:** white text, a white primary button, frosted-glass secondary buttons and chips, and small mono `// labels`.
+- **Readability:** the side with the text is darkened. On phones the darkening is stronger and the flame moves to the right edge.
+- **Cost:** it's canvas only, with no libraries. It runs at 30 fps, pauses off-screen or in a background tab, and shows one still frame with reduced motion.
+- **Tokens:**
+  - `--stage:#0C0612` is the panel color.
+  - `--font-mono` is used for labels and chips.
+  - Stat labels are 11px mono uppercase.
 
 ## Not done yet (open for the team)
 
