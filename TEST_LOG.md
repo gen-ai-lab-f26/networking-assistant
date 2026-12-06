@@ -56,8 +56,9 @@ Result: wrong facts caught went from 2 of 6 to 5 of 6, with no false alarm on th
 
 *What it still can't do, or does badly. Say it before someone else finds it.*
 
-- It doesn't find email addresses. The student has to enter an address unless their LinkedIn export already has one.
+- Email lookup depends on Apollo's free plan: about 95 lookups a month for the whole team, capped at 40 a day. Apollo doesn't find everyone, and some emails it isn't sure about, so the student still checks them.
 - Nothing is logged automatically: the student marks each email "sent" and logs each chat in the app. Gmail and Calendar logging is not built yet.
+- Coffee chat notes are saved as plain notes. The AI doesn't yet suggest field values from them or draft a thank-you note, so check 4 can't pass yet.
 - The fact check only checks names, companies, schools, job titles and years. It can't catch a made-up shared experience written in plain words ("we were both in the same fraternity"), so the student still has to read every draft.
 - A job title written differently from the profile (for example "VP" when the profile says "Vice President") is flagged even though it's true. The student can edit it or add it to the profile.
 - [Add what testing shows.]
