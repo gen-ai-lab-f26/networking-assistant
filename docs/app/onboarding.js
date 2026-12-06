@@ -176,7 +176,7 @@ function obSummary() {
     .chip { display:inline-flex; align-items:center; gap:5px; margin:0; padding:4px 10px; border:1px solid var(--line); border-radius:16px; font-size:13px; color:var(--ink); cursor:pointer; }
     .chip input { width:auto; margin:0; }
     .chip:has(input:checked) { border-color:var(--accent); background:#f3ebf9; }
-    #setup-card { grid-column:1 / -1; margin-bottom:0; }
+    #setup-card { grid-column:1 / -1; }
     #setup-card.todo { border:2px solid var(--accent); }
     .setup-steps { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; }
     @media (max-width: 800px) { .setup-steps { grid-template-columns:1fr; } }
