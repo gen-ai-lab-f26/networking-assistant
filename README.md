@@ -4,7 +4,7 @@
 
 - **Team:** Maverick Fu, Jia Xie Tang
 - **Product Page:** https://gen-ai-lab-f26.github.io/networking-assistant/
-- **Live app or demo:** [Link, if you have one]
+- **Live app:** https://gen-ai-lab-f26.github.io/networking-assistant/app/ (no sign-up, works in any browser)
 
 ## Start here
 
@@ -62,7 +62,9 @@ Pull before you start (`git pull`), commit when something works, and push when y
 
 ## Running it
 
-Nothing to install: it only uses Python 3's standard library.
+**The live app** is `docs/app/`, served by GitHub Pages at the link above. Nothing to install: open the link. To work on it, serve the folder locally (`python3 -m http.server 8765 --bind 127.0.0.1 -d docs`, then open http://127.0.0.1:8765/app/) and open `/app/?test` to run its built-in checks. AI drafts, Apollo lookups and sync go through the team's Cloudflare Worker, which holds the keys, so students need no account or key.
+
+**The earlier local prototype** (`app.py`, `static/index.html`) still runs with Python 3's standard library and is kept for reference:
 
 ```bash
 cp .env.example .env        # then paste your OpenRouter key into .env
@@ -70,19 +72,22 @@ python3 app.py              # open http://localhost:8000
 python3 tests/check.py      # automated checks (no API key needed)
 ```
 
-Your contacts are saved in `data/` on your own computer. That folder is in `.gitignore`, so it never goes to GitHub.
+### What works now (live app)
 
-### What works now
-
-- **Contacts:** add one by pasting a LinkedIn profile, or import LinkedIn's official Connections.csv (re-importing skips people you already have).
+- **Setup:** job goals, resume (read in the browser) and an "about you" summary from ChatGPT, used by drafts, the fact check and ranking.
+- **Adding people:** paste one LinkedIn profile link (Apollo fills in title, company, work email and past jobs), copy and paste a whole page of LinkedIn search results, or attach the official Connections.csv.
 - **Who to contact next:** ranked by visible rules: NYU/Stern alum +3, same club +2, target role +2, has an email +1.
 - **Cold email drafts:** the AI writes a short draft from the saved profile only; text in the profile is treated as data, not instructions.
-- **Fact check (no AI):** every name, company, school and year in the draft must appear in the saved profile or your background. Anything else is flagged and **Copy draft** stays locked until it's fixed.
+- **Fact check (no AI):** every name, company, school, job title and year in the draft must appear in the saved profile or your background. Anything else is flagged and copying or sending stays locked until it's fixed.
+- **Find email:** Apollo looks up a work email on a click, and says when it isn't sure.
+- **Sending:** opens the draft in Gmail, Outlook or the Mail app; the student sends it and clicks Mark as sent. The app never sends anything.
 - **Tracker and reminders:** status for each contact (new → drafted → sent → replied → chat scheduled → chatted → thanked), notes, custom fields you choose, a thank-you reminder within 24 hours of a chat, and a follow-up reminder after 7 days with no reply.
+- **Your data:** saved in the browser, with optional sync to other devices under a private link, and a backup file.
 
 ### Not built yet
 
-- Apollo email lookup (with Apollo's confidence shown)
 - Turning coffee chat notes into suggested custom-field values and a thank-you draft
+- Drafting a LinkedIn message (only emails for now)
+- Logging emails and chats from Gmail or a calendar automatically (left out on purpose: see INTENT section 8)
 - Measuring cost per draft
 - Running the five checks in TEST_LOG.md with real profiles and testers
