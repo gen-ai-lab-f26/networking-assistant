@@ -174,6 +174,22 @@ function addFromPaste() {
   if (added) celebrate(`${added} people added from one paste.`, added >= 5);
 }
 
+async function addFromLink() {
+  const say = t => { if ($("li-one-msg")) $("li-one-msg").innerHTML = t; }, url = normLi($("li-one").value);
+  if (!url) return say("Paste a profile link like linkedin.com/in/their-name.");
+  const dup = S.contacts.find(c => normLi(c.linkedin_url) === url);
+  if (dup) { pick(dup.id); return say(`${esc(nameOf(dup))} is already in your list.`); }
+  $("li-one-btn").disabled = true; say(`${torch("loader")} Looking them up…`);
+  let p = null, err = "";
+  try { p = await lookupPerson(url); } catch (e) { err = e.message; }
+  const f = personFields(p, url), c = newContact(f);
+  if (c.email) { c.email_source = "apollo"; c.email_status = f.email_status; }
+  if (!fullName(c)) c.first_name = "LinkedIn contact";
+  S.contacts.push(c); update(); pick(c.id);
+  say(p ? `Added <b>${esc(nameOf(c))}</b>${c.position ? `, ${esc(c.position)}` : ""}${c.company ? ` at ${esc(c.company)}` : ""}${c.email ? ", with their work email" : ""}.`
+        : `Added <b>${esc(nameOf(c))}</b> from the link. ${err ? esc(err) + " " : "Apollo didn't have more on them. "}Paste their profile in the Profile tab to fill in the rest.`);
+}
+
 /* ---------- Actions ---------- */
 const byId = id => S.contacts.find(c => c.id === id);
 function whoDraft(id) { pick(id); setTab("draft"); $("detail").scrollIntoView({ behavior: RM ? "auto" : "smooth" }); }
@@ -244,12 +260,16 @@ function renderLinkedinCard() {
         </ol>
       </div>
       <div>
-        <label for="li-paste" style="margin-top:0">Paste the LinkedIn page</label>
+        <label for="li-one" style="margin-top:0">Add one person from their LinkedIn link</label>
+        <div class="to-row"><input id="li-one" type="url" placeholder="linkedin.com/in/their-name" onkeydown="if(event.key==='Enter')addFromLink()">
+          <button id="li-one-btn" class="primary" onclick="addFromLink()">Add</button></div>
+        <p id="li-one-msg" class="msg"></p>
+        <label for="li-paste">Or paste a whole LinkedIn results page</label>
         <textarea id="li-paste" placeholder="Paste the whole results page here" style="min-height:120px"></textarea>
         <div class="row" style="margin-top:var(--s2)"><button class="primary" onclick="addFromPaste()">Add everyone</button>
           <button class="ghost" onclick="loadSample()">Try 3 sample contacts</button></div>
         <p id="li-msg" class="msg"></p>
-        <p class="muted" style="font-size:13px;margin-bottom:0">We only read what you paste, in this browser. We never log in to or download from LinkedIn.
+        <p class="muted" style="font-size:13px;margin-bottom:0">We only read what you paste, in this browser, and never log in to LinkedIn. A single link is looked up with Apollo for their title, company, email and past jobs.
           ${info ? `${info.count} people came from a connections file on ${new Date(info.at).toLocaleDateString()}.` : ""}
           Have an old Connections.csv? <label for="li-file" style="display:inline;font-size:13px;color:var(--accent);cursor:pointer;text-decoration:underline;margin:0">Attach it</label>.
           <input type="file" id="li-file" accept=".zip,.csv" hidden onchange="liAttach(this.files[0])"></p>
