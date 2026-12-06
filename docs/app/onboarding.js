@@ -71,7 +71,7 @@ function obRender() {
     <p class="muted">Contacts who work in these roles get +2 in "Who to contact next".</p>`;
   if (obStep === 1) body = `
     <h2>Add your resume</h2>
-    <p class="muted" style="margin-top:0">We use it so drafts can mention your real experience, school and GPA, and so the fact check accepts them. The file is read in this browser and never uploaded.</p>
+    <p class="muted" style="margin-top:0">We use it so drafts can mention your real experience, school and GPA, and so the fact check accepts them. The file is read in this browser. Only its text is kept, with the rest of your work (and in your private sync copy if you turn on sync).</p>
     <input type="file" id="ob-file" accept=".pdf,.txt,.md">
     <p id="ob-file-msg" class="msg"></p>
     <label>Resume text (check it, or paste your resume here)</label><textarea id="ob-resume" style="min-height:160px">${esc(me.resume_text)}</textarea>
