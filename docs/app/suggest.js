@@ -293,8 +293,8 @@ function renderWho() {
   top.forEach(r => whoSeen.add(r.id));
 
   const saved = S.contacts.filter(c => c.saved), skipped = S.contacts.filter(c => c.skipped);
-  const row = (c, btns) => `<li><span class="avatar">${esc(initials(c))}</span><span class="li-main"><b>${esc(nameOf(c))}</b><span class="li-sub">${esc(describe(c))}</span></span>
-    <span class="tag st-${c.status}">${label(c.status)}</span>${btns}</li>`;
+  const row = (c, btns) => `<li><span class="avatar">${esc(initials(c))}</span><span class="li-main" title="${esc(nameOf(c))} · ${esc(describe(c))}"><b>${esc(nameOf(c))}</b><span class="li-sub">${esc(describe(c))}</span></span>
+    <span class="li-acts"><span class="tag st-${c.status}">${label(c.status)}</span>${btns}</span></li>`;
   $("who-more").innerHTML =
     (fill.length ? `<h3>Fill in · ${fill.length} waiting</h3><p class="muted" style="margin:0 0 var(--s2)">We only have their names. Paste their profile and they join the ranking.</p>
       <ul class="list who-small">${fill.slice(0, 3).map(fillRow).join("")}</ul>${fill.length > 3 ? `<p class="muted">${fill.length - 3} more after these.</p>` : ""}` : "")
