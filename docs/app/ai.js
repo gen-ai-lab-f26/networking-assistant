@@ -80,7 +80,7 @@ function parseAnyReply(text) {
 /* Small models can mix up who is writing to whom. Say it plainly, then make sure
    the email greets the contact and is signed by the student. */
 function rolesLine(c, me) {
-  const to = fullName(c), from = me.name || "the student";
+  const to = fullName(c), from = me.name || "[Your name]";
   return `\n\nYou are writing AS ${from} (the student) TO ${to}. Start with "Hi ${to.split(" ")[0]}," and sign it "${from}". `
     + `Do not ask ${to.split(" ")[0]} for a job; ask for a 15-minute chat about their path. `
     + `Write the subject in sentence case (capitalize only the first word and names). `
