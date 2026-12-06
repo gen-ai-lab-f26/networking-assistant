@@ -274,6 +274,8 @@
   .welcome.stage { display:block; padding:var(--s5); min-height:150px; }
   .welcome .stage-body { max-width:none; display:flex; align-items:flex-end; justify-content:space-between; gap:var(--s3); flex-wrap:wrap; min-height:102px; }
   .welcome .eyebrow { margin-bottom:var(--s2); }
+  .to-row { display:flex; gap:var(--s2); } .to-row input { flex:1; margin:0; }
+  .send-row { flex-wrap:wrap; }
   @media (max-width:600px) { .welcome .row { gap:6px; } .welcome .row button { padding:7px 12px; font-size:13px; } .hero.stage { min-height:0; }
     .stage::after { background:
       linear-gradient(90deg, rgba(12,6,18,.92) 0%, rgba(12,6,18,.8) 62%, rgba(12,6,18,.15) 100%),
@@ -412,7 +414,7 @@
 </div>
 <div id="toast" aria-live="polite"></div>
 
-<script src="factcheck.js?v=2026-12-06c"></script>
+<script src="factcheck.js?v=2026-12-06d"></script>
 <script>
 /* ============================================================
    Contacts, LinkedIn CSV import, ranking and reminders.
@@ -790,10 +792,19 @@ function renderDetail() {
         `<button aria-pressed="${t === tone}" onclick="setTone('${t}')">${t[0].toUpperCase() + t.slice(1)}</button>`).join("")}</div>
       <p class="row" style="margin-top:var(--s4)"><button class="primary big" id="draft-btn" onclick="draft()">✨ Write my email</button> <span id="draft-msg" class="msg"></span></p>
       <p class="muted" style="margin:0;font-size:13px">Free, no account. To write it, we send this contact's profile and your setup to our AI (through OpenRouter). If it's busy, a free AI runs on your computer instead. Prefer ChatGPT? <a href="#" onclick="copyPrompt();return false">Copy the prompt</a>.</p>
+      <label for="d-to">To</label>
+      <div class="to-row"><input id="d-to" type="email" value="${esc(c.email)}" placeholder="their@company.com" onchange="setEmail(this.value)">
+        <button id="find-btn" onclick="findEmail()">Find email</button></div>
+      <span id="find-msg" class="msg"></span>
       <label for="d-subject">Subject</label><input id="d-subject" data-for="${c.id}" value="${esc(subject)}">
       <label for="d-body">Email</label><textarea id="d-body" data-for="${c.id}" style="min-height:220px" oninput="lastCheck=null; showCheck()" placeholder="Draft with AI, or paste or write your own.">${esc(body)}</textarea>
       <div id="check"></div>
-      <p class="row"><button onclick="recheck()">Check facts</button> <button class="primary" id="copy" onclick="copyDraft()" disabled>Copy draft</button></p>
+      <p class="row send-row"><button onclick="recheck()">Check facts</button>
+        <button class="primary send" onclick="sendVia('gmail')" disabled>Send in Gmail</button>
+        <button class="send" onclick="sendVia('outlook')" disabled>Outlook</button>
+        <button class="send" onclick="sendVia('mail')" disabled>Mail app</button>
+        <button class="ghost" id="copy" onclick="copyDraft()" disabled>Copy</button></p>
+      <p id="send-msg" class="msg"></p>
     </div>
 
     <div class="panel" ${detailTab === "profile" ? "" : "hidden"} role="tabpanel">
@@ -815,7 +826,8 @@ function renderDetail() {
 function showCheck() {
   const box = $("check"), copy = $("copy");
   if (!box) return;
-  if (!lastCheck) { box.innerHTML = ""; copy.disabled = true; return; }
+  const gate = on => [copy, ...document.querySelectorAll(".send")].forEach(b => b.disabled = !on);
+  if (!lastCheck) { box.innerHTML = ""; gate(false); return; }
   const warn = (lastCheck.warnings || []).length
     ? `<div class="flags"><b>This profile has orders aimed at the AI.</b> We ignored them and don't count them as facts: <ul>${
         lastCheck.warnings.map(w => `<li>"${esc(w)}"</li>`).join("")}</ul></div>` : "";
@@ -823,7 +835,7 @@ function showCheck() {
     ? `<div class="pass">✓ Every name, company, school, title and year checks out.</div>`
     : `<div class="flags"><b>Can't back these up.</b> Fix or remove them, or add the fact to the profile if it's true:<ul>${
         lastCheck.flags.map(f => `<li>"${esc(f.text)}" (not found: ${f.unsupported.map(esc).join(", ")})</li>`).join("")}</ul></div>`);
-  copy.disabled = !lastCheck.ok;
+  gate(lastCheck.ok);
 }
 
 function pick(id) {
@@ -959,6 +971,41 @@ function recheck() {
   if (c.status === "new" && $("d-body").value.trim()) { setStatus(c, "drafted"); save(); render(); }
   showCheck();
 }
+/* Send: open the checked email in the student's own mail, ready to send. It goes out from their address,
+   so replies come back to them. Then one tap marks it Sent and starts the follow-up clock. */
+function setEmail(v) { const c = current(); c.email = v.trim(); save(); }
+function sendVia(app) {
+  const c = current(), to = $("d-to").value.trim(), su = $("d-subject").value, body = $("d-body").value, e = encodeURIComponent;
+  if (to !== c.email) setEmail(to);
+  const url = {
+    gmail: `https://mail.google.com/mail/?view=cm&fs=1&to=${e(to)}&su=${e(su)}&body=${e(body)}`,
+    outlook: `https://outlook.office.com/mail/deeplink/compose?to=${e(to)}&subject=${e(su)}&body=${e(body)}`,
+    mail: `mailto:${e(to)}?subject=${e(su)}&body=${e(body)}`,
+  }[app];
+  if (app === "mail") location.href = url; else window.open(url, "_blank", "noopener");
+  c.draft = { subject: su, body, at: nowIso() }; save();
+  $("send-msg").innerHTML = `${to ? "" : "No address yet, so add it there. "}Sent it? <button class="primary" onclick="markSent()">Mark as sent</button>`;
+}
+function markSent() { const c = current(); if (["new", "drafted"].includes(c.status)) setStatusTo("sent"); else $("send-msg").textContent = "Already marked."; }
+
+/* Find email: our server asks Apollo using the LinkedIn link, name and company. Only on a click, saved on the contact. */
+async function findEmail() {
+  const c = current(), msg = t => { if ($("find-msg") && selected === c.id) $("find-msg").innerHTML = t; };
+  if (!SHARED_AI_URL) return msg("Email lookup isn't set up.");
+  $("find-btn").disabled = true; msg(`${torch("loader")} Looking them up…`);
+  try {
+    const r = await fetch(SHARED_AI_URL + "/email", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ linkedin_url: c.linkedin_url || "", first_name: c.first_name, last_name: c.last_name, organization_name: c.company }),
+      signal: AbortSignal.timeout(20000) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || `Lookup failed (${r.status})`);
+    if (!d.email) return msg("Apollo doesn't have a work email for them. Try their company's site, or ask on LinkedIn.");
+    c.email = d.email; c.email_source = "apollo"; c.email_status = d.status || ""; save(); render();
+    msg(d.status === "verified" ? `Found and verified: <b>${esc(d.email)}</b>` : `Found <b>${esc(d.email)}</b>. Apollo isn't fully sure, so double-check it.`);
+  } catch (e) { msg(esc(e.message)); }
+  finally { if ($("find-btn")) $("find-btn").disabled = false; }
+}
+
 async function copyDraft() {
   try {
     await navigator.clipboard.writeText(`Subject: ${$("d-subject").value}\n\n${$("d-body").value}`);
@@ -1077,9 +1124,9 @@ if ("IntersectionObserver" in window) {
   document.querySelectorAll(".reveal").forEach((el, i) => { el.style.transitionDelay = i * 80 + "ms"; io.observe(el); });
 } else document.querySelectorAll(".reveal").forEach(el => el.classList.add("in"));
 </script>
-<script src="onboarding.js?v=2026-12-06c"></script>
-<script src="suggest.js?v=2026-12-06c"></script>
-<script src="ai.js?v=2026-12-06c"></script>
+<script src="onboarding.js?v=2026-12-06d"></script>
+<script src="suggest.js?v=2026-12-06d"></script>
+<script src="ai.js?v=2026-12-06d"></script>
 <script>
 /* The Bobcat guides the setup: waves hello, then cheers you on. */
 const _obRender = obRender;
