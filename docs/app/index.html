@@ -20,6 +20,8 @@
     --r-sm:10px; --r:16px; --r-pill:999px;
     --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px;
     --font-display: "New York", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --stage:#0c0612;
     --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, system-ui, sans-serif;
     --fast:160ms; --base:240ms; --slow:360ms;
     --ease:cubic-bezier(.2,.8,.2,1); --spring:cubic-bezier(.34,1.56,.64,1);
@@ -135,7 +137,8 @@
   .stats { display:grid; grid-template-columns:repeat(2, 1fr); gap:var(--s3); margin-bottom:var(--s4); }
   @media (min-width:900px) { .stats { grid-template-columns:repeat(4, 1fr); } }
   .stat { margin:0; padding:var(--s4); display:flex; align-items:center; gap:var(--s3); }
-  .stat .num { font:700 28px/1 var(--font-display); } .stat .lbl { font-size:13px; color:var(--muted); }
+  .stat .num { font:700 28px/1 var(--font-display); }
+  .stat .lbl { font:500 11px/1.4 var(--font-mono); letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-top:4px; }
   .stat .torch { width:22px; height:44px; flex:0 0 auto; }
   .meter { height:6px; border-radius:3px; background:var(--line); margin-top:6px; overflow:hidden; }
   .meter i { display:block; height:100%; background:linear-gradient(90deg, var(--uv), var(--flame)); border-radius:3px; transition:width var(--slow) var(--ease); }
@@ -255,6 +258,35 @@
   .setup-num { background:var(--accent-fill) !important; color:var(--on-accent) !important; }
   .setup-step.done .setup-num { background:var(--ok) !important; color:var(--card) !important; }
 
+  /* Stage: dark panel with a dot-matrix light animation (hero and greeting only) */
+  .stage { position:relative; overflow:hidden; isolation:isolate; border-radius:20px; background:var(--stage); color:#f4eefa;
+           box-shadow:0 18px 48px rgba(60,10,100,.25); }
+  .stage-canvas { position:absolute; inset:0; width:100%; height:100%; z-index:-2; }
+  .stage::after { content:""; position:absolute; inset:0; z-index:-1; pointer-events:none; background:
+      linear-gradient(90deg, var(--stage) 0%, rgba(12,6,18,.82) 34%, rgba(12,6,18,0) 70%),
+      repeating-linear-gradient(90deg, rgba(12,6,18,.85) 0 1px, transparent 1px 5px),
+      repeating-linear-gradient(0deg, rgba(12,6,18,.85) 0 1px, transparent 1px 5px); }
+  .stage h1 { color:#fff; }
+  .stage .lede, .stage .fine { color:#c9bdd8; }
+  .stage .eyebrow { font-family:var(--font-mono); font-weight:500; letter-spacing:.06em; color:#dcc2ff; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.14); }
+  .stage button { background:rgba(255,255,255,.08); color:#fff; border-color:rgba(255,255,255,.22); backdrop-filter:blur(8px); }
+  .stage button:hover:not(:disabled) { border-color:#fff; }
+  .stage button.primary { background:#fff; color:#3b0560; border-color:#fff; }
+  .hero.stage { display:block; padding:clamp(28px, 5vw, 56px); margin:var(--s4) 0 var(--s6); min-height:440px; }
+  .stage-body { position:relative; max-width:34em; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:var(--s5); }
+  .chips span { font:500 11px/1 var(--font-mono); letter-spacing:.06em; text-transform:uppercase; color:#e9dcf7; padding:8px 12px; border-radius:var(--r-pill);
+                background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.14); backdrop-filter:blur(10px); }
+  .chips span::before { content:""; display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--flame); margin-right:8px; vertical-align:1px; box-shadow:0 0 8px var(--flame); }
+  .welcome.stage { display:block; padding:var(--s5); min-height:150px; }
+  .welcome .stage-body { max-width:none; display:flex; align-items:flex-end; justify-content:space-between; gap:var(--s3); flex-wrap:wrap; min-height:102px; }
+  .welcome .eyebrow { margin-bottom:var(--s2); }
+  @media (max-width:600px) { .welcome .row { gap:6px; } .welcome .row button { padding:7px 12px; font-size:13px; } .hero.stage { min-height:0; }
+    .stage::after { background:
+      linear-gradient(90deg, rgba(12,6,18,.92) 0%, rgba(12,6,18,.8) 62%, rgba(12,6,18,.15) 100%),
+      repeating-linear-gradient(90deg, rgba(12,6,18,.85) 0 1px, transparent 1px 5px),
+      repeating-linear-gradient(0deg, rgba(12,6,18,.85) 0 1px, transparent 1px 5px); } }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
     .reveal { opacity:1; transform:none; }
@@ -276,15 +308,17 @@
 <main id="main">
   <!-- Landing: first visit only -->
   <section id="landing" hidden>
-    <div class="hero">
-      <div>
-        <span class="eyebrow">For NYU students</span>
+    <div class="hero stage">
+      <canvas class="stage-canvas" data-stage="hero" aria-hidden="true"></canvas>
+      <div class="stage-body">
+        <span class="eyebrow">// For NYU students</span>
         <h1>Light the way to your next coffee chat.</h1>
         <p class="lede">Know who to email, send drafts with no made-up facts, and never miss a follow-up.</p>
         <button class="primary big" onclick="startSetup()">Get started · 2 min</button>
-        <p class="fine">No sign-up. Everything stays in this browser.</p>
+        <div class="chips"><span>0 made-up facts</span><span>2-min setup</span><span>Free AI drafts</span></div>
+        <p class="fine">No sign-up. Your contacts stay in this browser.</p>
       </div>
-      <div class="hero-art" aria-hidden="true"><span id="hero-arch"></span><span id="hero-torch"></span></div>
+      <div class="hero-art" hidden aria-hidden="true"><span id="hero-arch"></span><span id="hero-torch"></span></div>
     </div>
     <div class="features">
       <div class="card lift reveal"><div class="ico">🎯</div><h2>Who to reach first</h2><p>Alumni, same clubs and your target roles rise to the top.</p></div>
@@ -296,12 +330,15 @@
   <!-- Dashboard -->
   <div id="app" hidden>
     <div class="card" id="tests-card" hidden><h2>Code checks</h2><div id="tests"></div></div>
-    <div class="welcome">
-      <h1 id="hello">Your network</h1>
+    <div class="welcome stage">
+      <canvas class="stage-canvas" data-stage="slim" aria-hidden="true"></canvas>
+      <div class="stage-body">
+      <div><span class="eyebrow" id="hello-date">// Today</span><h1 id="hello">Your network</h1></div>
       <div class="row">
         <button onclick="openSheet('d-add')">+ Add contact</button>
         <button onclick="findPeople()">Find people on LinkedIn</button>
         <button class="primary" id="qa-draft" onclick="draftTopPick()">Draft for top pick</button>
+      </div>
       </div>
     </div>
     <div id="setup-slot"></div>
@@ -382,7 +419,7 @@
 </div>
 <div id="toast" aria-live="polite"></div>
 
-<script src="factcheck.js?v=2026-12-06a"></script>
+<script src="factcheck.js?v=2026-12-06b"></script>
 <script>
 /* ============================================================
    Contacts, LinkedIn CSV import, ranking and reminders.
@@ -636,6 +673,7 @@ function render() {
 
   const first = (me.name || "").split(" ")[0];
   $("hello").textContent = first ? `Hi, ${first}.` : "Your network";
+  $("hello-date").textContent = "// " + new Date().toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
   renderStats(); renderStart();
 
   const due = S.contacts.flatMap(c => reminders(c).map(r => ({ c, r })));
@@ -990,6 +1028,50 @@ function runChecks() {
 if (new URLSearchParams(location.search).has("test")) { $("tests-card").hidden = false; $("tests").textContent = runChecks(); }
 
 applyTheme(store.get(KEY + "-theme") || "light");
+/* Stage animation: violet threads converge on a torch flame, drawn on a coarse grid so it reads as a dot-matrix.
+   30 fps, pauses off-screen or in a background tab, and draws one still frame when reduced motion is on. */
+function startStages() {
+  document.querySelectorAll("canvas[data-stage]").forEach(cv => {
+    const hero = cv.dataset.stage === "hero", CELL = 5, ctx = cv.getContext("2d");
+    const off = document.createElement("canvas"), o = off.getContext("2d");
+    let W = 0, H = 0, cols = 0, rows = 0, onScreen = true, last = 0;
+    const size = () => {
+      const r = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2);
+      W = r.width; H = r.height; if (!W || !H) return;
+      cv.width = Math.round(W * d); cv.height = Math.round(H * d);
+      cols = Math.ceil(W / CELL); rows = Math.ceil(H / CELL); off.width = cols; off.height = rows;
+    };
+    const draw = t => {
+      if (!W) return;
+      o.globalCompositeOperation = "source-over"; o.fillStyle = "#0c0612"; o.fillRect(0, 0, cols, rows);
+      o.globalCompositeOperation = "lighter";
+      const N = hero ? 20 : 14, cx = cols * (W < 600 ? 0.84 : hero ? 0.74 : 0.6), cy = rows * 0.5;
+      for (let i = 0; i < N; i++) {
+        const f = (i / (N - 1)) * 2 - 1, core = 1 - Math.abs(f);
+        o.strokeStyle = `hsla(${272 + f * 24}, 95%, ${58 + 24 * core}%, ${0.35 + 0.4 * core})`; o.lineWidth = 0.7;
+        o.beginPath();
+        for (let x = 0; x <= cols; x += 2) {
+          const spread = 0.1 + Math.min(1.2, Math.abs((x - cx) / cols) * 2.4);
+          const y = cy + f * rows * 0.6 * spread + Math.sin(x * 0.035 + t * 0.0007 * (1 + (i % 3) * 0.25) + i * 1.3) * 3.2 * spread;
+          x ? o.lineTo(x, y) : o.moveTo(x, y);
+        }
+        o.stroke();
+      }
+      const fl = 1 + 0.08 * Math.sin(t * 0.009) + 0.05 * Math.sin(t * 0.023), fh = Math.min(rows * (hero ? 0.12 : 0.2), hero ? 16 : 8) * fl, fy = cy - fh * 0.45;
+      const g = o.createRadialGradient(cx, fy, 0, cx, fy, fh);
+      g.addColorStop(0, "rgba(255,236,170,.95)"); g.addColorStop(0.35, "rgba(245,166,35,.6)"); g.addColorStop(1, "rgba(245,166,35,0)");
+      o.fillStyle = g; o.beginPath(); o.ellipse(cx, fy, fh * 0.42, fh, 0, 0, 7); o.fill();
+      ctx.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0); ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(off, 0, 0, cols * CELL, rows * CELL);
+    };
+    const loop = t => { if (onScreen && !document.hidden && t - last > 33) { last = t; draw(t); } requestAnimationFrame(loop); };
+    new ResizeObserver(() => { size(); draw(performance.now()); }).observe(cv);
+    if (RM) return;
+    new IntersectionObserver(es => { onScreen = es[0].isIntersecting; }).observe(cv);
+    requestAnimationFrame(loop);
+  });
+}
+startStages();
 $("brand-torch").innerHTML = torch("", 4); $("hero-torch").innerHTML = torch("lit", 4); $("hero-arch").innerHTML = ARCH;
 render();
 if ("IntersectionObserver" in window) {
@@ -997,9 +1079,9 @@ if ("IntersectionObserver" in window) {
   document.querySelectorAll(".reveal").forEach((el, i) => { el.style.transitionDelay = i * 80 + "ms"; io.observe(el); });
 } else document.querySelectorAll(".reveal").forEach(el => el.classList.add("in"));
 </script>
-<script src="onboarding.js?v=2026-12-06a"></script>
-<script src="suggest.js?v=2026-12-06a"></script>
-<script src="ai.js?v=2026-12-06a"></script>
+<script src="onboarding.js?v=2026-12-06b"></script>
+<script src="suggest.js?v=2026-12-06b"></script>
+<script src="ai.js?v=2026-12-06b"></script>
 <script>
 /* The Bobcat guides the setup: waves hello, then cheers you on. */
 const _obRender = obRender;
