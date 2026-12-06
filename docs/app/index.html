@@ -82,7 +82,8 @@
   /* Layout */
   main { max-width:1180px; margin:0 auto; padding:var(--s4); }
   .grid { display:grid; gap:var(--s4); } .grid > *, .li-cols > * { min-width:0; }
-  @media (min-width:900px) { .grid { grid-template-columns:minmax(300px, 400px) 1fr; align-items:start; } .grid > .col:last-child { position:sticky; top:76px; } }
+  @media (min-width:900px) { .grid { grid-template-columns:minmax(300px, 400px) 1fr; align-items:start; } .grid > .col:last-child { position:sticky; top:76px; max-height:calc(100vh - 92px); overflow-y:auto;
+    padding:2px 6px 12px 2px; margin:-2px -6px -12px -2px; scrollbar-width:thin; } }
   .card { background:var(--card); border:1.5px solid var(--frame); border-radius:var(--r); padding:var(--s4) var(--s5); margin-bottom:var(--s4); box-shadow:var(--shadow);
           transition:transform var(--base) var(--ease), box-shadow var(--base) var(--ease); }
   .card.lift:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); }
@@ -305,6 +306,7 @@
   <nav aria-label="Main">
     <button class="ghost hide-sm" onclick="openSheet('d-add')">+ Contact</button>
     <button class="ghost" id="theme-btn" onclick="toggleTheme()" aria-label="Switch to dark mode">☾</button>
+    <button class="ghost" id="nav-sync" onclick="openSheet('d-sync')">Sync</button>
     <button class="ghost" onclick="openSheet()">Settings</button>
     <a class="btn ghost hide-sm" href="../">About</a>
   </nav>
@@ -385,16 +387,18 @@
     <div class="card-head"><h2 id="sheet-title">Settings</h2><button class="ghost" id="sheet-close" onclick="closeSheet()" aria-label="Close settings">✕</button></div>
     <details id="d-add">
       <summary>Add a contact</summary>
+      <label for="n-linkedin">LinkedIn link</label>
+      <div class="to-row"><input id="n-linkedin" type="url" placeholder="linkedin.com/in/their-name"><button id="n-fill" onclick="fillFromLink()">Fill in from link</button></div>
+      <p id="n-fill-msg" class="msg"></p>
       <div class="row"><div><label for="n-first">First name</label><input id="n-first"></div><div><label for="n-last">Last name</label><input id="n-last"></div></div>
       <div class="row"><div><label for="n-company">Company</label><input id="n-company"></div><div><label for="n-position">Position</label><input id="n-position"></div></div>
       <label for="n-email">Email (if you have it)</label><input id="n-email">
-      <label for="n-linkedin">LinkedIn link (if you have it)</label><input id="n-linkedin" type="url" placeholder="https://www.linkedin.com/in/...">
       <label for="n-profile">Paste their LinkedIn About, Experience and Education</label><textarea id="n-profile"></textarea>
       <p><button class="primary" onclick="addContact()">Save contact</button></p>
     </details>
     <details id="d-import">
       <summary>Import an old connections file</summary>
-      <p class="muted">LinkedIn's data download no longer gives a useful connections list. To bring people in, use <b>Find people to contact</b> on the main page: copy a LinkedIn results page and paste it. Have an old Connections.csv? Import it here. Read here, never uploaded.</p>
+      <p class="muted">LinkedIn's data download no longer gives a useful connections list. To bring people in, use <b>Find people to contact</b> on the main page: copy a LinkedIn results page and paste it. Have an old Connections.csv? Import it here. It's read in this browser.</p>
       <input type="file" id="csv" accept=".csv" aria-label="Connections.csv file">
       <p class="row"><button onclick="importCsv()">Import</button> <button class="ghost" onclick="loadSample()">Try 3 sample contacts</button> <span id="import-msg" class="msg"></span></p>
     </details>
@@ -414,9 +418,13 @@
       <label for="ai-model">Model</label><input id="ai-model" placeholder="openai/gpt-4o-mini">
       <p class="row"><button onclick="saveAi()">Save</button> <button class="ghost" onclick="forgetKey()">Forget key</button> <span id="ai-msg" class="msg"></span></p>
     </details>
+    <details id="d-sync">
+      <summary>Use on other devices (sync)</summary>
+      <div id="sync-box"></div>
+    </details>
     <details id="d-backup">
-      <summary>Back up or move your data</summary>
-      <p class="muted">Clearing browser data deletes everything. Download a backup now and then.</p>
+      <summary>Back up to a file</summary>
+      <p class="muted">Without sync, clearing browser data deletes everything. A backup file is a copy you keep yourself.</p>
       <p class="row"><button onclick="exportData()">Download backup</button></p>
       <label for="restore">Restore from a backup file</label><input type="file" id="restore" accept=".json">
       <p class="row"><button onclick="restoreData()">Restore</button> <span id="restore-msg" class="msg"></span></p>
@@ -425,7 +433,7 @@
 </div>
 <div id="toast" aria-live="polite"></div>
 
-<script src="factcheck.js?v=2026-12-06g"></script>
+<script src="factcheck.js?v=2026-12-06h"></script>
 <script>
 /* ============================================================
    Contacts, LinkedIn CSV import, ranking and reminders.
@@ -584,7 +592,168 @@ const store = {
 };
 let S = { me: { ...DEFAULT_ME }, contacts: [] };
 try { const saved = JSON.parse(store.get(KEY) || "null"); if (saved) S = { me: { ...DEFAULT_ME, ...saved.me }, contacts: saved.contacts || [] }; } catch {}
-const save = () => store.set(KEY, JSON.stringify(S));
+const save = () => { store.set(KEY, JSON.stringify(S)); syncSoon(); };
+const WORKER_URL = "https://na-ai.jx2884.workers.dev";
+
+/* ============================================================
+   Sync (optional): a copy saved on our server under a private random code, so the same work
+   opens on any device with the student's link. No account. Off until they turn it on.
+   ============================================================ */
+const SYNC_KEY = KEY + "-sync", DIRTY_KEY = KEY + "-dirty";
+let syncTimer = null, syncState = "", syncErr = "";
+const syncCode = () => new URLSearchParams(location.search).has("test") ? "" : store.get(SYNC_KEY) || "";   // never sync the made-up test data
+const syncLink = code => location.origin + location.pathname + "#sync=" + code;
+const newSyncCode = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join("");
+const codeFrom = text => ((text || "").toLowerCase().match(/[a-f0-9]{32}/) || [""])[0];
+async function syncCall(body) {
+  const r = await fetch(WORKER_URL + "/sync", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body), signal: AbortSignal.timeout(15000) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || `Sync failed (${r.status}).`);
+  return d;
+}
+function setSync(state) {
+  syncState = state;
+  const b = $("nav-sync");
+  if (b) b.textContent = !syncCode() ? "Sync" : state === "error" ? "Sync ⚠" : state === "saving" ? "Syncing…" : "Synced ✓";
+  renderSync();
+}
+function syncSoon() {
+  if (!syncCode()) return;
+  store.set(DIRTY_KEY, "1"); clearTimeout(syncTimer); setSync("saving");
+  syncTimer = setTimeout(syncPush, 1500);
+}
+async function syncPush() {
+  const code = syncCode(); if (!code) return;
+  clearTimeout(syncTimer);
+  try { await syncCall({ code, data: JSON.stringify(S) }); store.del(DIRTY_KEY); setSync("ok"); }
+  catch (e) { syncErr = e.message; setSync("error"); }
+}
+function useData(d) {
+  S = { me: { ...DEFAULT_ME, ...d.me }, contacts: d.contacts || [] };
+  selected = null; store.set(KEY, JSON.stringify(S)); render();
+}
+/* Load the synced copy. This browser's own unsynced changes win, unless they just opened their link. */
+async function syncPull(fromLink = false) {
+  const code = syncCode(); if (!code) return;
+  if (store.get(DIRTY_KEY) && !fromLink) return syncPush();
+  setSync("saving");
+  try {
+    const d = await syncCall({ code });
+    if (!d.data) return syncPush();
+    const remote = JSON.parse(d.data);
+    if (JSON.stringify(remote) !== JSON.stringify(S)) {
+      if (fromLink && S.contacts.length && !confirm(`Replace what's in this browser (${S.contacts.length} contacts) with your synced work (${(remote.contacts || []).length} contacts)?`)) {
+        store.del(SYNC_KEY); return setSync("");
+      }
+      useData(remote);
+    }
+    store.del(DIRTY_KEY); setSync("ok");
+  } catch (e) { syncErr = e.message; setSync("error"); }
+}
+async function syncTurnOn() { store.set(SYNC_KEY, newSyncCode()); setSync("saving"); await syncPush(); }
+async function syncUseCode() {
+  const code = codeFrom($("sync-code-in").value);
+  if (!code) { $("sync-msg").textContent = "Paste your sync link (or its 32-character code)."; return; }
+  store.set(SYNC_KEY, code); store.del(DIRTY_KEY); await syncPull(true);
+}
+function syncOff() {
+  if (!confirm("Stop syncing in this browser? Your work stays here, and the synced copy stays for your other devices.")) return;
+  store.del(SYNC_KEY); store.del(DIRTY_KEY); setSync("");
+}
+async function copySyncLink() {
+  try { await navigator.clipboard.writeText(syncLink(syncCode())); $("sync-msg").textContent = "Link copied. Open it on your other device."; }
+  catch { $("sync-link").select(); $("sync-msg").textContent = "Select the link and copy it."; }
+}
+function renderSync() {
+  const box = $("sync-box"); if (!box) return;
+  const code = syncCode();
+  box.innerHTML = code ? `
+    <p class="muted">${syncState === "error" ? `<b style="color:var(--bad)">Not synced: ${esc(syncErr)}</b> Your work is still saved in this browser. We'll try again on your next change.`
+      : syncState === "saving" ? "Saving…" : "Sync is on. Every change is saved to your private copy."}</p>
+    <label for="sync-link">Your private link. Open it on your phone or another computer.</label>
+    <div class="to-row"><input id="sync-link" readonly value="${esc(syncLink(code))}" onclick="this.select()"><button onclick="copySyncLink()">Copy link</button></div>
+    <p class="muted" style="font-size:13px">Anyone with this link can see and change your contacts and notes, so keep it to yourself. Bookmark it or save it in your notes.</p>
+    <p class="row"><button onclick="syncPull()">Sync now</button> <button class="ghost" onclick="syncOff()">Stop syncing here</button> <span id="sync-msg" class="msg"></span></p>`
+  : `
+    <p class="muted">Right now your work is saved only in this browser. Turn on sync to keep a private copy on our server and open it on any device with your link. No account needed.</p>
+    <p class="row"><button class="primary" onclick="syncTurnOn()">Turn on sync</button></p>
+    <label for="sync-code-in">Already synced on another device? Paste your link.</label>
+    <div class="to-row"><input id="sync-code-in" placeholder="Your sync link"><button onclick="syncUseCode()">Load my work</button></div>
+    <p id="sync-msg" class="msg"></p>`;
+}
+
+/* Backup file: a copy the student keeps. */
+function exportData() {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], { type: "application/json" }));
+  a.download = `networking-assistant-backup-${new Date().toLocaleDateString("en-CA")}.json`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+async function restoreData() {
+  const say = t => $("restore-msg").textContent = t, file = $("restore").files[0];
+  if (!file) return say("Choose a backup file first.");
+  try {
+    const d = JSON.parse(await file.text());
+    if (!d || !Array.isArray(d.contacts)) throw new Error("That file isn't a Networking Assistant backup.");
+    if (!confirm(`Replace everything in this browser with this backup (${d.contacts.length} contacts)?`)) return;
+    S = { me: { ...DEFAULT_ME, ...d.me }, contacts: d.contacts }; selected = null; update(); say("Restored.");
+  } catch (e) { say(e.message.startsWith("That") ? e.message : "Couldn't read that file."); }
+}
+
+/* ============================================================
+   Add one person from their LinkedIn link. Apollo fills in name, title, company,
+   work email and past jobs; without a match we still save the name from the link.
+   ============================================================ */
+function normLi(u) {
+  u = (u || "").trim(); if (!u) return "";
+  if (!/^https?:\/\//i.test(u)) u = "https://" + u;
+  const m = u.match(/^https?:\/\/(?:[a-z]+\.)?linkedin\.com\/in\/([^/?#\s]+)/i);
+  return m ? `https://www.linkedin.com/in/${m[1]}/` : "";
+}
+function slugName(url) {
+  const m = (url || "").match(/\/in\/([^/?#]+)/); if (!m) return ["", ""];
+  let slug = m[1]; try { slug = decodeURIComponent(slug); } catch {}
+  const words = slug.split(/[-_]+/).filter(w => /^[a-z\u00c0-\u024f]+$/i.test(w)).map(w => w[0].toUpperCase() + w.slice(1).toLowerCase());
+  return [words[0] || "", words.slice(1).join(" ")];
+}
+async function lookupPerson(url) {
+  const r = await fetch(WORKER_URL + "/person", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ linkedin_url: url }), signal: AbortSignal.timeout(20000) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || `Lookup failed (${r.status}).`);
+  const p = d.person;   // Apollo sometimes answers with an empty record: treat that as not found
+  return p && (p.title || p.company || p.email || (p.jobs || []).length) ? p : null;
+}
+function personFields(p, url) {
+  const [sf, sl] = slugName(url), f = { linkedin_url: url, first_name: sf, last_name: sl };
+  if (!p) return f;
+  // Apollo's free plan can shorten last names to one letter: take it from the link instead ("jane-doe" or "janedoe").
+  let last = p.last_name || "";
+  if (last.replace(/\.$/, "").length <= 1) {
+    const first = (p.first_name || "").toLowerCase(), slug = (url.match(/\/in\/([a-z]+)\/?$/i) || [])[1] || "";
+    const rest = first && slug.toLowerCase().startsWith(first) ? slug.slice(first.length) : "";
+    last = sl || (rest.length > 1 ? rest[0].toUpperCase() + rest.slice(1).toLowerCase() : last && last.replace(/\.?$/, "."));
+  }
+  const jobs = (p.jobs || []).filter(j => j.title || j.org)
+    .map(j => `- ${[j.title, j.org].filter(Boolean).join(" at ")}${j.start ? ` (${j.start} to ${j.end || "?"})` : ""}`);
+  return { ...f, first_name: p.first_name || sf, last_name: last, position: p.title || "", company: p.company || "", email: p.email || "",
+    email_status: p.email_status || "",
+    profile_text: [p.headline, p.location && `Location: ${p.location}`, jobs.length && `Experience:\n${jobs.join("\n")}`,
+      "(From Apollo, using their LinkedIn link. It may be out of date. Paste their LinkedIn profile here for the full picture.)"].filter(Boolean).join("\n") };
+}
+async function fillFromLink() {
+  const say = t => $("n-fill-msg").innerHTML = t, url = normLi($("n-linkedin").value);
+  if (!url) return say("Paste a profile link like linkedin.com/in/their-name.");
+  $("n-fill").disabled = true; say(`${torch("loader")} Looking them up…`);
+  let p = null, err = "";
+  try { p = await lookupPerson(url); } catch (e) { err = e.message; }
+  $("n-fill").disabled = false;
+  const f = personFields(p, url); $("n-linkedin").value = url;
+  [["n-first", "first_name"], ["n-last", "last_name"], ["n-company", "company"], ["n-position", "position"], ["n-email", "email"], ["n-profile", "profile_text"]]
+    .forEach(([id, k]) => { if (f[k]) $(id).value = f[k]; });
+  say(p ? "Filled in. Check it, then Save contact." : `${err ? esc(err) + " " : "Apollo didn't have more on them. "}We filled in the name from the link.`);
+}
 
 /* ============================================================
    Art: torch, Bobcat (our own drawing), Washington Square Arch line-art.
@@ -867,6 +1036,7 @@ function pick(id) {
   selected = id; lastCheck = null; render();
   $("detail").classList.remove("enter"); void $("detail").offsetWidth; $("detail").classList.add("enter");
   if (innerWidth < 900) $("detail").scrollIntoView({ behavior: RM ? "auto" : "smooth" });
+  else $("detail").parentElement.scrollTop = 0;
 }
 function setTab(t) { detailTab = t; renderDetail(); }
 function setTone(t) { S.me.tone = t; save(); renderDetail(); }
@@ -931,10 +1101,10 @@ function saveMe() {
 function addContact() {
   const c = newContact({ first_name: $("n-first").value, last_name: $("n-last").value, company: $("n-company").value,
     position: $("n-position").value, email: $("n-email").value, profile_text: $("n-profile").value,
-    linkedin_url: /linkedin\.com\/in\//i.test($("n-linkedin").value) ? $("n-linkedin").value.trim().replace(/^(?!https?:\/\/)/i, "https://") : "" });
+    linkedin_url: normLi($("n-linkedin").value) });
   if (!fullName(c)) { alert("Add at least a name."); return; }
   S.contacts.push(c);
-  ["n-first", "n-last", "n-company", "n-position", "n-email", "n-linkedin", "n-profile"].forEach(id => $(id).value = "");
+  ["n-first", "n-last", "n-company", "n-position", "n-email", "n-linkedin", "n-profile"].forEach(id => $(id).value = ""); $("n-fill-msg").textContent = "";
   closeSheet(); update(); pick(c.id); celebrate(`${nameOf(c)} added.`);
 }
 async function importCsv() {
@@ -951,8 +1121,8 @@ function saveContact() {
   const c = current(); const custom = {};
   document.querySelectorAll("[data-field]").forEach(el => custom[el.dataset.field] = el.value);
   const li = $("d-linkedin").value.trim();
-  if (li && !/linkedin\.com\/in\//i.test(li)) { $("save-msg").textContent = "That LinkedIn link should look like linkedin.com/in/their-name."; return; }
-  Object.assign(c, { custom, email: $("d-email").value.trim(), linkedin_url: li && !/^https?:\/\//i.test(li) ? "https://" + li : li, profile_text: $("d-profile").value });
+  if (li && !normLi(li)) { $("save-msg").textContent = "That LinkedIn link should look like linkedin.com/in/their-name."; return; }
+  Object.assign(c, { custom, email: $("d-email").value.trim(), linkedin_url: normLi(li), profile_text: $("d-profile").value });
   update(); $("save-msg").textContent = "Saved.";
 }
 function deleteContact(id = selected) {
@@ -1073,6 +1243,14 @@ function runChecks() {
   const csv = 'Notes:\n"Made-up sample in LinkedIn\'s Connections.csv format."\n\nFirst Name,Last Name,URL,Email Address,Company,Position,Connected On\nAlex,Rivera,https://www.linkedin.com/in/sample-alex-rivera,,Goldman Sachs,Investment Banking Analyst,12 Oct 2026\nPriya,Shah,https://www.linkedin.com/in/sample-priya-shah,priya.shah@example.com,McKinsey & Company,Business Analyst,03 Sep 2026\nJordan,Lee,https://www.linkedin.com/in/sample-jordan-lee,,Google,Product Manager,21 Aug 2026\n';
   const imported = parseLinkedinCsv(csv);
   check("LinkedIn CSV import reads 3 contacts", imported.length === 3, imported.length);
+  check("A pasted LinkedIn link is cleaned up, and the name comes from it", normLi("linkedin.com/in/jane-doe-0a1b2c?trk=x") === "https://www.linkedin.com/in/jane-doe-0a1b2c/"
+    && normLi("google.com") === "" && slugName("https://www.linkedin.com/in/jane-doe-0a1b2c/").join(" ") === "Jane Doe", normLi("linkedin.com/in/jane-doe-0a1b2c?trk=x"));
+  const pf = personFields({ first_name: "Satya", last_name: "N", title: "CEO", company: "Microsoft", jobs: [{ title: "CEO", org: "Microsoft", start: "2014-02", end: "present" }] },
+    "https://www.linkedin.com/in/satya-nadella/");
+  check("Add by link keeps the full last name and lists past jobs", pf.last_name === "Nadella" && pf.profile_text.includes("- CEO at Microsoft (2014-02 to present)"), pf);
+  check("Add by link finds the last name in a link with no dash", personFields({ first_name: "Satya", last_name: "N" }, "https://www.linkedin.com/in/satyanadella/").last_name === "Nadella"
+    && personFields({ first_name: "Ann", last_name: "L" }, "https://www.linkedin.com/in/al123/").last_name === "L.", "");
+  check("Sync codes come from a pasted link", codeFrom("https://x/app/#sync=" + "ab".repeat(16)) === "ab".repeat(16) && codeFrom("nope") === "", "");
   const realLi = liHref({ first_name: "Sam", last_name: "Park", company: "UBS", linkedin_url: "https://www.linkedin.com/in/sam-park" });
   const noLi = liHref({ first_name: "Sam", last_name: "Park", company: "UBS", linkedin_url: "" });
   check("LinkedIn link opens their profile when we have it, else a search", realLi[0] === "https://www.linkedin.com/in/sam-park"
@@ -1149,6 +1327,25 @@ function startStages() {
   });
 }
 startStages();
+function openSyncLink() {
+  const fromHash = ((location.hash.match(/sync=([a-f0-9]{32})/i) || [])[1] || "").toLowerCase();
+  if (!fromHash) return false;
+  history.replaceState(null, "", location.pathname + location.search);
+  const same = fromHash === syncCode(); store.set(SYNC_KEY, fromHash);
+  if (!same) store.del(DIRTY_KEY);
+  syncPull(!same).then(() => { if (!same && syncState === "ok") celebrate("Your synced work is here."); });
+  return true;
+}
+(function startSync() {
+  if (!openSyncLink() && syncCode()) syncPull();
+  setSync(syncState);
+  addEventListener("hashchange", openSyncLink);
+  addEventListener("visibilitychange", () => {
+    if (!syncCode()) return;
+    if (document.visibilityState === "hidden" && store.get(DIRTY_KEY)) syncPush();
+    else if (document.visibilityState === "visible") syncPull();
+  });
+})();
 $("brand-torch").innerHTML = logoTorch("", 4); $("hero-torch").innerHTML = torch("lit", 4); $("hero-arch").innerHTML = ARCH;
 render();
 if ("IntersectionObserver" in window) {
@@ -1156,9 +1353,9 @@ if ("IntersectionObserver" in window) {
   document.querySelectorAll(".reveal").forEach((el, i) => { el.style.transitionDelay = i * 80 + "ms"; io.observe(el); });
 } else document.querySelectorAll(".reveal").forEach(el => el.classList.add("in"));
 </script>
-<script src="onboarding.js?v=2026-12-06g"></script>
-<script src="suggest.js?v=2026-12-06g"></script>
-<script src="ai.js?v=2026-12-06g"></script>
+<script src="onboarding.js?v=2026-12-06h"></script>
+<script src="suggest.js?v=2026-12-06h"></script>
+<script src="ai.js?v=2026-12-06h"></script>
 <script>
 /* The Bobcat guides the setup: waves hello, then cheers you on. */
 const _obRender = obRender;
