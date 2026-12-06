@@ -4,17 +4,18 @@ Your agent reads this file first. Keep it short and current.
 
 ## Project
 
-- **What this builds:** A local web app for students recruiting for internships: a contact tracker, cold email drafts that are fact-checked against the saved profile, ranking by visible rules, and thank-you / follow-up reminders.
+- **What this builds:** A web app for students recruiting for internships: a contact tracker, cold email drafts that are fact-checked against the saved profile, ranking by visible rules, Apollo email lookup, and thank-you / follow-up reminders.
 - **Who it's for:** see `INTENT.md`
-- **Stack:** Python 3 standard library only (no installs), one HTML page (`static/index.html`), the OpenRouter API. Data is saved as JSON in `data/`, which is never committed.
-- **Files:** `app.py` (server and API), `contacts.py` (tracker, LinkedIn CSV import, reminders), `factcheck.py` (no-AI fact check), `ranking.py` (who to contact first), `drafting.py` (AI prompt and call), `tests/check.py` (automated checks).
+- **Live app:** `docs/app/` (plain HTML and JavaScript, no build step), served by GitHub Pages at https://gen-ai-lab-f26.github.io/networking-assistant/app/. Data is saved in the browser (localStorage), with optional sync. `index.html` holds the page, tracker and reminders; `factcheck.js` (no-AI fact check), `ai.js` (drafting), `onboarding.js` (setup), `suggest.js` (adding and ranking people). Open `/app/?test` for the built-in checks.
+- **Server:** a Cloudflare Worker holds the OpenRouter and Apollo keys as secrets and handles drafts, lookups and sync. Its code is kept outside this repo; keys never go in the repo or the browser.
+- **Earlier prototype:** `app.py`, `contacts.py`, `factcheck.py`, `ranking.py`, `drafting.py`, `static/index.html`, `tests/check.py` (Python 3 standard library, data in `data/`, never committed). Keep the fact check rules in `factcheck.py` and `docs/app/factcheck.js` the same.
 - **Product Page:** `docs/index.md`, plain Markdown that GitHub Pages turns into the team's public page. Fill it only with facts from `INTENT.md` and `TEST_LOG.md`, and leave a [bracket] where the team has no answer yet.
 
 ## Commands
 
-- **Install:** nothing to install. `cp .env.example .env` and add your OpenRouter key (only needed for AI drafts).
-- **Run:** `python3 app.py`, then open http://localhost:8000
-- **Check:** `python3 tests/check.py`
+- **Run the live app locally:** `python3 -m http.server 8765 --bind 127.0.0.1 -d docs`, then open http://127.0.0.1:8765/app/
+- **Check:** open http://127.0.0.1:8765/app/?test, and `python3 tests/check.py` for the prototype
+- **Run the prototype:** `cp .env.example .env`, add your OpenRouter key, then `python3 app.py` and open http://localhost:8000
 
 ## Rules
 
