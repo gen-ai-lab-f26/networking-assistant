@@ -42,20 +42,21 @@ Every animation runs under 500ms except celebrations and the ambient flame. `pre
 | Primary button torch glow | 420ms | same as hover |
 | Celebration toast / confetti | 2.6s / 1.1s | celebratory |
 
-## Characters (original drawings, not NYU's official artwork)
+## The mark (dot-matrix flame)
 
-- **Torch:** the logo, the hero and the "Writing…" loader. Its flame grows with your torch level.
-- **Bobcat:**
-  - Waves on the first setup step.
-  - Cheers in the toast when you send, get a reply, chat, thank or follow up.
-  - Sleeps on empty states.
-- **Washington Square Arch line-art:** used twice, behind the hero torch and on the empty contact panel.
+There is one small mark: a pixel flame on a 7×14 grid. It uses the same LED dots as the stage, with NYU Violet edges and a flame-orange core. It replaced the Bobcat and the in-app torch drawings. The logo keeps the original torch.
+
+- **Logo:** the original torch drawing (unchanged).
+- **Torch-level stat:** taller and brighter as your level rises (Unlit → Blazing). Grey when unlit.
+- **"Writing…" loader, celebration toast and setup guide:** a lit flame whose tip flickers.
+- **Empty contact list:** a grey flame.
+- **Washington Square Arch line-art:** still used on the empty contact panel.
 
 ## Signature moments
 
 1. **Torch level.** Your status changes, notes and follow-ups from the last 7 days brighten the torch: Unlit → Spark → Glow → Bright → Blazing. A streak counter sits next to it.
 2. **Network map.** Contacts move inward as you network: outer ring not contacted, middle emailed, inner chatted. New people pop in, and clicking a dot opens that person.
-3. **The status bar.** One tap moves someone along New → Drafted → Sent → Replied → Chat set → Chatted → Thanked. Real milestones get a Bobcat cheer and confetti, and the reminders update on their own.
+3. **The status bar.** One tap moves someone along New → Drafted → Sent → Replied → Chat set → Chatted → Thanked. Real milestones get a flame toast and confetti, and the reminders update on their own.
 
 ## The stage (dark dot-matrix panels)
 
@@ -73,5 +74,4 @@ Used in two places only: the landing hero and the dashboard greeting. Everything
 ## Not done yet (open for the team)
 
 - AI-written talking points. Today's "Common ground" uses plain rules so it is always true.
-- Bobcat reactions in more places.
 - A real NYU font, if we get permission to use the brand files.
