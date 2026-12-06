@@ -208,26 +208,19 @@
   .reveal.in { opacity:1; transform:none; }
 
   /* Torch */
-  .torch .cup, .torch .handle { fill:var(--accent-fill); } .torch .band { stroke:var(--flame); stroke-width:3; }
-  .torch .f1 { fill:var(--flame); } .torch .f2 { fill:var(--flame-hi); }
-  .torch .lvl { transform-box:fill-box; transform-origin:50% 100%; transition:transform var(--slow) var(--spring), opacity var(--slow); }
-  .torch .flame { transform-box:fill-box; transform-origin:50% 100%; }
-  .torch.lit .flame, .loader .flame { animation:flicker 1.4s ease-in-out infinite; }
-  .torch.off .flame { filter:grayscale(1); }
-  @keyframes flicker { 0%,100% { transform:scale(1,1) skewX(0); } 25% { transform:scale(.96,1.05) skewX(-2deg); } 50% { transform:scale(1.03,.97) skewX(1.5deg); } 75% { transform:scale(.98,1.03) skewX(-1deg); } }
+  .torch.logo .cup, .torch.logo .handle { fill:var(--accent-fill); } .torch.logo .band { stroke:var(--flame); stroke-width:3; }
+  .torch.logo .f1 { fill:var(--flame); } .torch.logo .f2 { fill:var(--flame-hi); }
+  .torch.logo .lvl { transform-box:fill-box; transform-origin:50% 100%; }
+  .torch .f1 { fill:var(--uv); } .torch .f2 { fill:var(--flame); } .torch .f3 { fill:#ffc94a; }
+  .torch.off rect { fill:var(--muted); opacity:.45; }
+  .torch.lit .tip, .loader .tip { animation:tip 1.2s ease-in-out infinite; }
+  .torch .t1 { animation-delay:-.4s !important; } .torch .t2 { animation-delay:-.8s !important; }
+  @keyframes tip { 0%,100% { opacity:1; } 50% { opacity:.25; } }
   .loader { width:10px; height:20px; vertical-align:-4px; }
 
   /* Bobcat */
-  .bobcat .fur { fill:var(--uv); } .bobcat .ear-in { fill:#f6c5e0; } .bobcat .muzzle { fill:#fff; }
-  .bobcat .eye { fill:#1e1428; } .bobcat .line { stroke:#1e1428; stroke-width:2.2; fill:none; stroke-linecap:round; }
-  .bobcat .whisk { stroke:#fff; stroke-width:1.4; stroke-linecap:round; opacity:.8; }
-  .bobcat .tuft { stroke:#1e1428; stroke-width:2.5; stroke-linecap:round; }
-  .bobcat .paw { transform-box:fill-box; transform-origin:30% 90%; animation:wave 900ms ease-in-out 2; }
   .bobcat.happy { animation:hop 500ms var(--spring); }
-  .bobcat .zz { fill:var(--muted); font:700 12px var(--font-ui); animation:zz 2.4s ease-in-out infinite; }
-  @keyframes wave { 0%,100% { transform:rotate(0); } 25% { transform:rotate(-18deg); } 75% { transform:rotate(14deg); } }
   @keyframes hop { 40% { transform:translateY(-8px) rotate(-4deg); } }
-  @keyframes zz { 0% { opacity:0; transform:translateY(4px); } 50% { opacity:1; } 100% { opacity:0; transform:translateY(-8px); } }
 
   /* Toast + confetti */
   #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:40; pointer-events:none; }
@@ -419,7 +412,7 @@
 </div>
 <div id="toast" aria-live="polite"></div>
 
-<script src="factcheck.js?v=2026-12-06b"></script>
+<script src="factcheck.js?v=2026-12-06c"></script>
 <script>
 /* ============================================================
    Contacts, LinkedIn CSV import, ranking and reminders.
@@ -584,28 +577,33 @@ const save = () => store.set(KEY, JSON.stringify(S));
    Art: torch, Bobcat (our own drawing), Washington Square Arch line-art.
    ============================================================ */
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
-function torch(cls = "", lvl = 4) {
+/* The original torch drawing, kept for the logo only. */
+function logoTorch(cls = "", lvl = 4) {
   const s = 0.55 + lvl * 0.1125, o = lvl ? 0.45 + lvl * 0.1375 : 0.35;
-  return `<svg class="torch ${cls}" viewBox="0 0 64 128" aria-hidden="true">
+  return `<svg class="torch logo ${cls}" viewBox="0 0 64 128" aria-hidden="true">
     <g class="lvl" style="transform:scale(${s});opacity:${o}"><g class="flame">
       <path class="f1" d="M32 6C44 22 50 34 46 46C43 55 37 58 32 58S21 55 18 46C14 34 22 26 26 16C28 24 31 26 33 24C35 18 33 12 32 6Z"/>
       <path class="f2" d="M32 26C38 34 40 41 38 47C36 52 34 54 32 54C29 54 26 51 26 46C26 40 30 36 32 26Z"/></g></g>
     <path class="cup" d="M16 58H48L44 70H20Z"/><path class="handle" d="M22 70H42L36 122Q32 126 28 122Z"/><path class="band" d="M25 82H39"/></svg>`;
 }
+/* The mark: a small dot-matrix flame in the same LED style as the stage. Level 0-4 sets how tall and bright it is;
+   "off" turns it grey, "lit" and "loader" make the tip flicker. */
+const FLAME = [
+  "....#..", "...##..", "...##..", "..###..", "..####.", ".##*##.", ".#***#.",
+  "##*o*##", "#*ooo*#", "#*ooo*#", "#*ooo*#", ".#*o*#.", ".##*##.", "..###.."];
+function torch(cls = "", lvl = 4) {
+  const rows = [6, 9, 11, 12, 14][lvl], top = FLAME.length - rows, fill = { "#": "f1", "*": "f2", o: "f3" };
+  let dots = "";
+  FLAME.forEach((row, y) => [...row].forEach((ch, x) => {
+    if (ch === "." || y < top) return;
+    const tip = y < top + 3 ? ` tip t${(x + y) % 3}` : "";
+    dots += `<rect class="${fill[ch]}${tip}" x="${x + 0.1}" y="${y + 0.1}" width=".8" height=".8" rx=".18"/>`;
+  }));
+  return `<svg class="torch ${cls}" viewBox="0 0 7 14" style="opacity:${lvl ? 0.55 + lvl * 0.1125 : 0.6}" aria-hidden="true">${dots}</svg>`;
+}
+/* Kept the old name so every caller still works: happy/wave show a lit flame, sleepy a grey one. */
 function bobcat(mood = "") {
-  const eyes = mood === "sleepy" ? `<path class="line" d="M33 54q5 5 10 0M57 54q5 5 10 0"/>`
-    : mood === "happy" || mood === "wave" ? `<path class="line" d="M33 56q5-7 10 0M57 56q5-7 10 0"/>`
-    : `<circle class="eye" cx="38" cy="54" r="4.5"/><circle class="eye" cx="62" cy="54" r="4.5"/>`;
-  const paw = mood === "wave" ? `<g class="paw"><path class="fur" d="M84 92q4-22 8-30q6-4 8 2q-2 12-8 30z"/><path class="line" d="M93 64v-4M97 65v-4" style="stroke-width:1.6"/></g>` : "";
-  const zz = mood === "sleepy" ? `<text class="zz" x="78" y="22">z</text><text class="zz" x="86" y="12" style="animation-delay:.8s">z</text>` : "";
-  return `<svg class="bobcat ${mood}" viewBox="0 0 104 100" aria-hidden="true">
-    <path class="fur" d="M20 40L27 8L46 30ZM80 40L73 8L54 30Z"/><path class="ear-in" d="M26 32L29 16L39 29ZM74 32L71 16L61 29Z"/>
-    <path class="tuft" d="M27 8L26 1M73 8L74 1"/>
-    <path class="fur" d="M16 58Q14 80 32 86L50 91L68 86Q86 80 84 58Q84 28 50 28Q16 28 16 58Z"/>
-    <path class="fur" d="M17 64L8 70L18 72L12 78L22 78M83 64L92 70L82 72L88 78L78 78"/>
-    <ellipse class="muzzle" cx="50" cy="71" rx="16" ry="11"/>${eyes}
-    <path class="eye" d="M45 64H55L50 69Z"/><path class="line" d="M50 69q-4 5-8 2M50 69q4 5 8 2"/>
-    <path class="whisk" d="M28 68H8M28 72L10 76M72 68H92M72 72L90 76"/>${paw}${zz}</svg>`;
+  return torch(`bobcat ${mood} ${mood === "sleepy" ? "off" : "lit"}`, mood === "sleepy" ? 2 : 4);
 }
 const ARCH = `<svg class="arch" viewBox="0 0 200 220" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
   <path d="M20 210V40H180V210M20 40V24H180V40M14 24H186M28 52H172M60 210V118A40 40 0 0 1 140 118V210M70 210V120A30 30 0 0 1 130 120V210
@@ -1072,16 +1070,16 @@ function startStages() {
   });
 }
 startStages();
-$("brand-torch").innerHTML = torch("", 4); $("hero-torch").innerHTML = torch("lit", 4); $("hero-arch").innerHTML = ARCH;
+$("brand-torch").innerHTML = logoTorch("", 4); $("hero-torch").innerHTML = torch("lit", 4); $("hero-arch").innerHTML = ARCH;
 render();
 if ("IntersectionObserver" in window) {
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: .15 });
   document.querySelectorAll(".reveal").forEach((el, i) => { el.style.transitionDelay = i * 80 + "ms"; io.observe(el); });
 } else document.querySelectorAll(".reveal").forEach(el => el.classList.add("in"));
 </script>
-<script src="onboarding.js?v=2026-12-06b"></script>
-<script src="suggest.js?v=2026-12-06b"></script>
-<script src="ai.js?v=2026-12-06b"></script>
+<script src="onboarding.js?v=2026-12-06c"></script>
+<script src="suggest.js?v=2026-12-06c"></script>
+<script src="ai.js?v=2026-12-06c"></script>
 <script>
 /* The Bobcat guides the setup: waves hello, then cheers you on. */
 const _obRender = obRender;
