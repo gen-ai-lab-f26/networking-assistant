@@ -83,7 +83,7 @@
   main { max-width:1180px; margin:0 auto; padding:var(--s4); }
   .grid { display:grid; gap:var(--s4); } .grid > *, .li-cols > * { min-width:0; }
   @media (min-width:900px) { .grid { grid-template-columns:minmax(300px, 400px) 1fr; align-items:start; } .grid > .col:last-child { position:sticky; top:76px; }
-    #detail { max-height:calc(100vh - 92px); overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; margin-bottom:0; } }
+    #detail { max-height:calc(100vh - 92px); overflow-y:auto; scrollbar-width:thin; margin-bottom:0; } }
   .card { background:var(--card); border:1.5px solid var(--frame); border-radius:var(--r); padding:var(--s4) var(--s5); margin-bottom:var(--s4); box-shadow:var(--shadow);
           transition:transform var(--base) var(--ease), box-shadow var(--base) var(--ease); }
   .card.lift:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); }
@@ -433,7 +433,7 @@
 </div>
 <div id="toast" aria-live="polite"></div>
 
-<script src="factcheck.js?v=2026-12-06k"></script>
+<script src="factcheck.js?v=2026-12-06l"></script>
 <script>
 /* ============================================================
    Contacts, LinkedIn CSV import, ranking and reminders.
@@ -1353,9 +1353,9 @@ if ("IntersectionObserver" in window) {
   document.querySelectorAll(".reveal").forEach((el, i) => { el.style.transitionDelay = i * 80 + "ms"; io.observe(el); });
 } else document.querySelectorAll(".reveal").forEach(el => el.classList.add("in"));
 </script>
-<script src="onboarding.js?v=2026-12-06k"></script>
-<script src="suggest.js?v=2026-12-06k"></script>
-<script src="ai.js?v=2026-12-06k"></script>
+<script src="onboarding.js?v=2026-12-06l"></script>
+<script src="suggest.js?v=2026-12-06l"></script>
+<script src="ai.js?v=2026-12-06l"></script>
 <script>
 /* The Bobcat guides the setup: waves hello, then cheers you on. */
 const _obRender = obRender;
