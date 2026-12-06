@@ -162,6 +162,9 @@
   /* Contact detail */
   .d-head { display:flex; gap:var(--s3); align-items:center; }
   .d-head h2 { margin:0; font-size:24px; }
+  .li-link { font-size:13px; font-weight:600; }
+  .in-link { flex:none; font-size:12px; font-weight:700; padding:2px 8px; border-radius:var(--r-pill); border:1px solid var(--line, #ddd); color:var(--accent); text-decoration:none; }
+  .in-link:hover { background:var(--accent-soft); }
   .steps { display:flex; gap:0; list-style:none; padding:0; margin:var(--s4) 0 var(--s2); overflow-x:auto; scrollbar-width:none; }
   .steps li { flex:1 0 auto; }
   .steps button { width:100%; border-radius:0; border-width:1px 0 1px 1px; font-size:13px; padding:8px 10px; justify-content:center; background:var(--card); color:var(--muted); }
@@ -378,6 +381,7 @@
       <div class="row"><div><label for="n-first">First name</label><input id="n-first"></div><div><label for="n-last">Last name</label><input id="n-last"></div></div>
       <div class="row"><div><label for="n-company">Company</label><input id="n-company"></div><div><label for="n-position">Position</label><input id="n-position"></div></div>
       <label for="n-email">Email (if you have it)</label><input id="n-email">
+      <label for="n-linkedin">LinkedIn link (if you have it)</label><input id="n-linkedin" type="url" placeholder="https://www.linkedin.com/in/...">
       <label for="n-profile">Paste their LinkedIn About, Experience and Education</label><textarea id="n-profile"></textarea>
       <p><button class="primary" onclick="addContact()">Save contact</button></p>
     </details>
@@ -414,7 +418,7 @@
 </div>
 <div id="toast" aria-live="polite"></div>
 
-<script src="factcheck.js?v=2026-12-06d"></script>
+<script src="factcheck.js?v=2026-12-06e"></script>
 <script>
 /* ============================================================
    Contacts, LinkedIn CSV import, ranking and reminders.
@@ -741,13 +745,22 @@ function renderMap() {
     <circle class="you" cx="${C}" cy="${C}" r="20"/><text class="you-t" x="${C}" y="${C + 4}">You</text>${nodes}${shown ? "" : `<text class="map-empty" x="${C}" y="${C + 46}">Add people and watch your map grow</text>`}</svg>`;
 }
 
+/* LinkedIn: their profile if we have a real link, otherwise a LinkedIn people search for name + company. */
+function liHref(c) {
+  const u = (c.linkedin_url || "").trim();
+  if (/^https:\/\/([a-z]+\.)?linkedin\.com\/in\//i.test(u) && !/\/in\/sample-/.test(u)) return [u, "LinkedIn profile"];
+  const q = [fullName(c), c.company].filter(Boolean).join(" ");
+  return ["https://www.linkedin.com/search/results/people/?keywords=" + encodeURIComponent(q), "Search on LinkedIn"];
+}
+
 function renderEveryone() {
   const q = ($("filter").value || "").toLowerCase();
   const people = S.contacts.filter(c => !q || `${fullName(c)} ${c.company} ${c.position}`.toLowerCase().includes(q));
   $("all-count").textContent = S.contacts.length ? String(S.contacts.length) : "";
   $("everyone").innerHTML = people.map(c =>
     `<li class="${c.id === selected ? "sel" : ""}" onclick="pick('${c.id}')"><span class="avatar">${esc(initials(c))}</span>
-     <span class="li-main"><b>${esc(nameOf(c))}</b><span class="li-sub">${esc(c.company)}</span></span><span class="tag st-${c.status}">${label(c.status)}</span></li>`).join("")
+     <span class="li-main"><b>${esc(nameOf(c))}</b><span class="li-sub">${esc(c.company)}</span></span><span class="tag st-${c.status}">${label(c.status)}</span>
+     <a class="in-link" href="${esc(liHref(c)[0])}" target="_blank" rel="noopener" onclick="event.stopPropagation()" aria-label="${esc(liHref(c)[1])}: ${esc(nameOf(c))}" title="${esc(liHref(c)[1])}">in ↗</a></li>`).join("")
     || `<li class="empty">${q ? "No match." : "No contacts yet."}</li>`;
 }
 
@@ -779,7 +792,8 @@ function renderDetail() {
   const tab = (id, text) => `<button role="tab" aria-selected="${detailTab === id}" onclick="setTab('${id}')">${text}</button>`;
   $("detail").innerHTML = `
     <div class="d-head"><span class="avatar lg">${esc(initials(c))}</span>
-      <div><h2>${esc(nameOf(c))}</h2><div class="muted">${esc(c.position)}${c.company ? " · " + esc(c.company) : ""}${c.email ? " · " + esc(c.email) : ""}</div></div></div>
+      <div><h2>${esc(nameOf(c))}</h2><div class="muted">${esc(c.position)}${c.company ? " · " + esc(c.company) : ""}${c.email ? " · " + esc(c.email) : ""}</div>
+      <a class="li-link" href="${esc(liHref(c)[0])}" target="_blank" rel="noopener">${liHref(c)[1]} ↗</a></div></div>
     <ol class="steps" aria-label="Status">${STATUSES.map((s, i) =>
       `<li><button class="${i < at ? "done" : i === at ? "now" : ""}" ${i === at ? 'aria-current="step"' : ""} onclick="setStatusTo('${s}')">${label(s)}</button></li>`).join("")}</ol>
     ${reminders(c).some(r => r.kind === "follow-up") ? `<p class="row"><button class="primary" onclick="markFollowedUp()">I followed up</button></p>` : ""}
@@ -810,6 +824,7 @@ function renderDetail() {
     <div class="panel" ${detailTab === "profile" ? "" : "hidden"} role="tabpanel">
       ${fields.map(f => `<label>${esc(f)}</label><input data-field="${esc(f)}" value="${esc((c.custom || {})[f])}">`).join("") || `<p class="muted">Add fields under Settings → About me.</p>`}
       <label for="d-email">Email</label><input id="d-email" value="${esc(c.email)}">
+      <label for="d-linkedin">LinkedIn link</label><input id="d-linkedin" type="url" placeholder="https://www.linkedin.com/in/..." value="${esc(c.linkedin_url)}">
       <label for="d-profile">Profile text (the fact check trusts only this)</label><textarea id="d-profile">${esc(c.profile_text)}</textarea>
       <p class="row"><button class="primary" onclick="saveContact()">Save</button> <button class="ghost" onclick="deleteContact()">Delete</button> <span id="save-msg" class="msg"></span></p>
     </div>
@@ -906,10 +921,11 @@ function saveMe() {
 }
 function addContact() {
   const c = newContact({ first_name: $("n-first").value, last_name: $("n-last").value, company: $("n-company").value,
-    position: $("n-position").value, email: $("n-email").value, profile_text: $("n-profile").value });
+    position: $("n-position").value, email: $("n-email").value, profile_text: $("n-profile").value,
+    linkedin_url: /linkedin\.com\/in\//i.test($("n-linkedin").value) ? $("n-linkedin").value.trim().replace(/^(?!https?:\/\/)/i, "https://") : "" });
   if (!fullName(c)) { alert("Add at least a name."); return; }
   S.contacts.push(c);
-  ["n-first", "n-last", "n-company", "n-position", "n-email", "n-profile"].forEach(id => $(id).value = "");
+  ["n-first", "n-last", "n-company", "n-position", "n-email", "n-linkedin", "n-profile"].forEach(id => $(id).value = "");
   closeSheet(); update(); pick(c.id); celebrate(`${nameOf(c)} added.`);
 }
 async function importCsv() {
@@ -925,7 +941,9 @@ async function importCsv() {
 function saveContact() {
   const c = current(); const custom = {};
   document.querySelectorAll("[data-field]").forEach(el => custom[el.dataset.field] = el.value);
-  Object.assign(c, { custom, email: $("d-email").value.trim(), profile_text: $("d-profile").value });
+  const li = $("d-linkedin").value.trim();
+  if (li && !/linkedin\.com\/in\//i.test(li)) { $("save-msg").textContent = "That LinkedIn link should look like linkedin.com/in/their-name."; return; }
+  Object.assign(c, { custom, email: $("d-email").value.trim(), linkedin_url: li && !/^https?:\/\//i.test(li) ? "https://" + li : li, profile_text: $("d-profile").value });
   update(); $("save-msg").textContent = "Saved.";
 }
 function deleteContact() {
@@ -1045,6 +1063,10 @@ function runChecks() {
   const csv = 'Notes:\n"Made-up sample in LinkedIn\'s Connections.csv format."\n\nFirst Name,Last Name,URL,Email Address,Company,Position,Connected On\nAlex,Rivera,https://www.linkedin.com/in/sample-alex-rivera,,Goldman Sachs,Investment Banking Analyst,12 Oct 2026\nPriya,Shah,https://www.linkedin.com/in/sample-priya-shah,priya.shah@example.com,McKinsey & Company,Business Analyst,03 Sep 2026\nJordan,Lee,https://www.linkedin.com/in/sample-jordan-lee,,Google,Product Manager,21 Aug 2026\n';
   const imported = parseLinkedinCsv(csv);
   check("LinkedIn CSV import reads 3 contacts", imported.length === 3, imported.length);
+  const realLi = liHref({ first_name: "Sam", last_name: "Park", company: "UBS", linkedin_url: "https://www.linkedin.com/in/sam-park" });
+  const noLi = liHref({ first_name: "Sam", last_name: "Park", company: "UBS", linkedin_url: "" });
+  check("LinkedIn link opens their profile when we have it, else a search", realLi[0] === "https://www.linkedin.com/in/sam-park"
+    && noLi[0].endsWith("keywords=Sam%20Park%20UBS") && liHref(imported[0])[1] === "Search on LinkedIn", [realLi, noLi]);
   check("LinkedIn CSV import keeps company and position", imported[1].company === "McKinsey & Company" && imported[1].position === "Business Analyst", imported[1]);
   const [merged, added] = mergeImported(imported, parseLinkedinCsv(csv));
   check("Re-importing the same CSV adds nobody", added === 0 && merged.length === 3, added);
@@ -1124,9 +1146,9 @@ if ("IntersectionObserver" in window) {
   document.querySelectorAll(".reveal").forEach((el, i) => { el.style.transitionDelay = i * 80 + "ms"; io.observe(el); });
 } else document.querySelectorAll(".reveal").forEach(el => el.classList.add("in"));
 </script>
-<script src="onboarding.js?v=2026-12-06d"></script>
-<script src="suggest.js?v=2026-12-06d"></script>
-<script src="ai.js?v=2026-12-06d"></script>
+<script src="onboarding.js?v=2026-12-06e"></script>
+<script src="suggest.js?v=2026-12-06e"></script>
+<script src="ai.js?v=2026-12-06e"></script>
 <script>
 /* The Bobcat guides the setup: waves hello, then cheers you on. */
 const _obRender = obRender;
