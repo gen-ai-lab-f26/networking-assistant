@@ -245,36 +245,41 @@ function renderLinkedinCard() {
   const links = searchLinks().map(l => `<a class="btn" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>`).join("");
   const info = S.me.linkedin_imported;
   card.innerHTML = `
-    <div class="card-head"><h2>Find people to contact</h2><span class="muted">about 1 minute per page of people</span></div>
-    <div class="li-cols">
-      <div>
+    <div class="card-head"><h2>Find people to contact</h2></div>
+    <p class="muted" style="margin:0 0 var(--s3)">Two ways to add people. Either way, we rank them in "Who to contact next".</p>
+    <div class="li-opts">
+      <div class="li-opt li-one">
+        <div class="li-one-text"><h3>Add one person</h3>
+          <p class="muted">On their LinkedIn profile, copy the link from the address bar and paste it here.
+            We fill in their title, company, work email and past jobs.</p></div>
+        <div class="li-one-form">
+          <label for="li-one" class="sr-only">Their LinkedIn link</label>
+          <div class="to-row"><input id="li-one" type="url" placeholder="linkedin.com/in/their-name" onkeydown="if(event.key==='Enter')addFromLink()">
+            <button id="li-one-btn" class="primary" onclick="addFromLink()">Add</button></div>
+          <p id="li-one-msg" class="msg"></p>
+        </div>
+      </div>
+      <div class="li-opt">
+        <h3>Add a whole page of people</h3>
         <ol class="li-steps">
-          <li><b>Open a search.</b> Built from your setup:</li>
+          <li><span class="li-num">1</span><div><b>Open a LinkedIn search.</b> These are built from your setup:
+            <div class="row li-links">${links}
+              <a class="btn" href="${LI_ALUMNI_URL}" target="_blank" rel="noopener">NYU Stern alumni page ↗</a>
+              <a class="btn" href="${LI_CONNECTIONS_URL}" target="_blank" rel="noopener">My connections ↗</a></div></div></li>
+          <li><span class="li-num">2</span><div><b>Copy the results page.</b> Press Cmd+A, then Cmd+C (Ctrl+A, Ctrl+C on Windows).</div></li>
+          <li><span class="li-num">3</span><div><b>Paste it below</b> and click Add everyone.</div></li>
         </ol>
-        <div class="row li-links">${links}
-          <a class="btn" href="${LI_ALUMNI_URL}" target="_blank" rel="noopener">NYU Stern alumni page ↗</a>
-          <a class="btn" href="${LI_CONNECTIONS_URL}" target="_blank" rel="noopener">My connections ↗</a></div>
-        <ol class="li-steps" start="2">
-          <li>On the results, press <b>Cmd+A</b> then <b>Cmd+C</b> (Ctrl on Windows) to copy the whole page.</li>
-          <li><b>Paste it here.</b> We add everyone on the page and rank them for you.</li>
-        </ol>
-      </div>
-      <div>
-        <label for="li-one" style="margin-top:0">Add one person from their LinkedIn link</label>
-        <div class="to-row"><input id="li-one" type="url" placeholder="linkedin.com/in/their-name" onkeydown="if(event.key==='Enter')addFromLink()">
-          <button id="li-one-btn" class="primary" onclick="addFromLink()">Add</button></div>
-        <p id="li-one-msg" class="msg"></p>
-        <label for="li-paste">Or paste a whole LinkedIn results page</label>
-        <textarea id="li-paste" placeholder="Paste the whole results page here" style="min-height:120px"></textarea>
-        <div class="row" style="margin-top:var(--s2)"><button class="primary" onclick="addFromPaste()">Add everyone</button>
-          <button class="ghost" onclick="loadSample()">Try 3 sample contacts</button></div>
+        <label for="li-paste" class="sr-only">The copied LinkedIn page</label>
+        <textarea id="li-paste" placeholder="Paste the copied page here" style="min-height:96px"></textarea>
+        <div class="row" style="margin-top:var(--s2)"><button class="primary" onclick="addFromPaste()">Add everyone</button></div>
         <p id="li-msg" class="msg"></p>
-        <p class="muted" style="font-size:13px;margin-bottom:0">We only read what you paste, in this browser, and never log in to LinkedIn. A single link is looked up with Apollo for their title, company, email and past jobs.
-          ${info ? `${info.count} people came from a connections file on ${new Date(info.at).toLocaleDateString()}.` : ""}
-          Have an old Connections.csv? <label for="li-file" style="display:inline;font-size:13px;color:var(--accent);cursor:pointer;text-decoration:underline;margin:0">Attach it</label>.
-          <input type="file" id="li-file" accept=".zip,.csv" hidden onchange="liAttach(this.files[0])"></p>
       </div>
-    </div>`;
+    </div>
+    <p class="muted li-foot">Just looking? <button class="link" onclick="loadSample()">Try 3 sample contacts</button>.
+      Have an old Connections.csv? <label for="li-file" class="link">Attach it</label>.
+      ${info ? `${info.count} people came from a connections file on ${new Date(info.at).toLocaleDateString()}.` : ""}
+      <input type="file" id="li-file" accept=".zip,.csv" hidden onchange="liAttach(this.files[0])"><br>
+      We only read what you paste and never log in to LinkedIn. A single link is looked up with Apollo.</p>`;
   $("li-paste").addEventListener("paste", grabProfileLinks);
 }
 
@@ -330,7 +335,6 @@ function renderWho() {
     #li-card { margin-bottom:var(--s4); }
     #li-card.todo { border:2px dashed var(--accent); }
     #li-card.drag { background:var(--accent-soft); }
-    .li-steps { margin:0 0 var(--s3); padding-left:1.3em; display:grid; gap:var(--s1); }
     #ranked li.who { cursor:default; align-items:flex-start; padding:var(--s3); margin:0 0 var(--s2); border:1px solid var(--line); }
     #ranked li.who:hover { transform:none; }
     #ranked li.who b a { color:inherit; text-decoration:none; } #ranked li.who b a:hover { color:var(--accent); text-decoration:underline; }
@@ -341,9 +345,20 @@ function renderWho() {
     #who-more details { margin-top:var(--s3); } #who-more summary { cursor:pointer; }
     .who-small li { cursor:default; align-items:center; } .who-small li:hover { transform:none; }
     .who-small button, .who-small .btn { padding:5px 12px; font-size:13px; }
-    .li-cols { display:grid; grid-template-columns:1fr 1fr; gap:var(--s5); }
-    @media (max-width:900px) { .li-cols { grid-template-columns:1fr; } }
-    .li-cols h3 { margin:0 0 var(--s1); font-size:15px; } .li-cols p { margin-top:0; }
+    .li-opts { display:grid; gap:var(--s3); }
+    .li-opts h3 { margin:0 0 var(--s1); font-size:16px; text-transform:none; letter-spacing:0; color:var(--ink); } .li-opts p { margin-top:0; }
+    .li-one { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--s4); align-items:center; }
+    .li-one-text p, .li-one-form .msg { margin-bottom:0; } .li-one-form .msg:empty { display:none; }
+    @media (max-width:900px) { .li-one { grid-template-columns:1fr; gap:var(--s2); } }
+    .li-steps { list-style:none; padding:0; margin:var(--s2) 0 var(--s3); display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--s4); }
+    @media (max-width:900px) { .li-steps { grid-template-columns:1fr; gap:var(--s2); } }
+    .li-steps li { display:flex; gap:var(--s2); align-items:flex-start; }
+    .li-num { flex:0 0 24px; height:24px; border-radius:50%; background:var(--accent-fill); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:600; font-size:13px; }
+    .li-steps .li-links { margin:var(--s2) 0 0; }
+    .li-opt { padding:var(--s3); border:1px solid var(--line); border-radius:var(--r-sm); }
+    .li-foot { font-size:13px; margin:var(--s3) 0 0; }
+    .link { display:inline; padding:0; margin:0; border:0; background:none; font:inherit; font-size:inherit; font-weight:600; color:var(--accent); text-decoration:underline; cursor:pointer; }
+    .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
     .li-links { gap:var(--s2); margin-bottom:var(--s2); } .li-links .btn { font-size:13px; padding:6px 12px; white-space:normal; max-width:100%; text-align:left; }
     .who-small li.fill { align-items:flex-start; } .fill textarea { margin-top:var(--s1); min-height:54px; }`;
   document.head.appendChild(css);
