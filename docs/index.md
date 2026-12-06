@@ -29,6 +29,14 @@ For NYU students recruiting for internships: keep every networking contact in on
 4. **A person approves:** the student edits every draft and sends it themselves; the app never sends anything. AI-suggested field values stay "suggested" until the student confirms them.
 5. **Out:** a ready-to-send draft, and a tracker that updates itself when the student emails a contact or has a coffee chat on their calendar.
 
+## Your data
+
+- **Saved in your browser.** Contacts, notes and your resume text live in this browser. There's no account.
+- **Sync is optional.** If you turn it on, a copy is saved on our server (Cloudflare) under a private random link that only you have, so you can open your work on another device. Anyone with that link can see it, so keep it to yourself. Turn it off any time in Settings.
+- **AI drafts.** When you click Write my email, that contact's profile and your setup go to an AI model (through OpenRouter) to write the draft. Nothing is sent until you click.
+- **Find email and add by link.** These send the person's name, company or LinkedIn link to Apollo to look up their work email, title and past jobs. Only when you click.
+- **Sending.** The app never sends email for you. Send in Gmail, Outlook or Mail opens your own email app with the draft filled in.
+
 ## Evidence
 
 Baseline: [doing it by hand, or a plain AI chat]. The full log is in [TEST_LOG.md](https://github.com/gen-ai-lab-f26/networking-assistant/blob/main/TEST_LOG.md).
