@@ -12,7 +12,7 @@ Keep it to one page. Write it first, then update it when testing changes your mi
 ## 2. Their workflow today, and with your product
 
 - **Today (before):** Scroll LinkedIn and copy people into a sheet. Guess email formats or pay for a tool. Ask ChatGPT for a generic email, then fix wrong details by hand. Update the sheet after every email or chat, and often forget. Thank-yous and follow-ups go out late, or never.
-- **With your product (after):** Import the LinkedIn connections CSV or paste a profile. Look up the work email (Apollo) or paste one. Get a short, personalized draft that is fact-checked against the saved profile. Copy it, send it yourself, and the contact's status, dates and notes live in one tracker, with reminders for thank-yous and follow-ups. Each student picks the fields they want to track per contact (for example title, hobby, how we met); after a coffee chat, the app suggests values from their notes and the student confirms them.
+- **With your product (after):** A 3-step setup first: job goals, resume, and a short "about me" written by the AI chat they already use. Then add people by pasting a LinkedIn profile link (Apollo fills in title, company and past jobs), pasting a page of LinkedIn search results, or attaching LinkedIn's export. "Who to contact next" always shows the top 3, each with a one-line description and tags (NYU Stern alum, same club, target role), and Draft, Save or Skip. Find email asks Apollo for a work email. The draft is fact-checked against the saved profile, then opens in Gmail, Outlook or Mail for the student to send. One tracker holds status, dates and notes, with reminders for thank-yous and follow-ups, and fields each student chooses to track per contact (for example title, hobby, how we met).
 
 ## 3. Your core claim
 
@@ -23,18 +23,19 @@ A recruiting student can go from a pasted LinkedIn profile to an accurate, perso
 - **No made-up facts:** code checks every name, firm, role and school in the draft against the saved profile and blocks the draft on a mismatch. A plain chatbot can invent a title, a firm or a shared club.
 - **It remembers:** one tracker with every contact, status and past chat notes. A chat forgets.
 - **Fields you choose:** each student decides what to remember about a person (hobby, title, hometown, club), and drafts use those details. A chatbot has no structured memory of the people you've met.
-- **Finds emails:** Apollo lookup fills in a work email; a chatbot can't look it up.
+- **Finds people and emails:** from a LinkedIn link, Apollo fills in title, company, past jobs and a work email; a chatbot can't look these up.
 - **Follow-ups:** built-in reminders: thank-you within 24 hours of a chat, follow-up after about 7 days with no reply.
-- **Rules you can see:** who to contact first is ranked by simple, visible rules (NYU alum, same club, target role), not a black box.
+- **Rules you can see:** who to contact first is ranked by simple, visible rules (NYU alum +3, same club +2, target role +2, has email +1), and each suggestion shows why, not a black box.
 
 ## 5. Where a person checks the AI
 
-The AI only drafts and suggests. The student reviews and edits every draft, fixes or removes any flagged fact before copying, confirms AI-suggested custom fields from chat notes, and decides whether to trust an Apollo email (we show Apollo's confidence). The app never sends anything: the student sends every email themselves.
+The AI only drafts. The student reviews and edits every draft, and fixes or removes any flagged fact before copying or sending. Profile text that tries to give the AI orders is ignored and shown as a warning. The student decides whether to trust Apollo: we say when Apollo isn't sure of an email and label its info as possibly out of date. The app never sends anything: it opens the draft in the student's own email app, and the student sends it.
 
 ## 6. What one run costs
 
-- **Cost per run:** `$[measure]` (one run = one email draft from one profile). Our estimate is about 1 cent or less; not measured yet. Supabase and Apollo's free plan are $0 at class scale; Apollo's free credit limit is the real constraint.
-- **How you measured it:** Generate 10 drafts, compare API credit before and after, divide by 10.
+- **Cost per run:** `$[measure]` (one run = one email draft from one profile). Drafts go through our Cloudflare Worker to OpenRouter (model: `[Jia: model name]`). Not measured yet.
+- **How you measured it:** Generate 10 drafts, compare OpenRouter credit before and after, divide by 10.
+- **Per month for 50 users:** 50 users × about 80 drafts each (20 a week, from section 1) = 4,000 drafts × cost per run = `$[4,000 × cost per run]`. Hosting is $0: GitHub Pages and Cloudflare's free Workers plan. Apollo's free plan is $0 but gives the whole team only about 95 lookups a month (40 a day), far short of 50 users; covering them needs a paid Apollo plan (`$[price]`). Apollo is the real cost and limit.
 
 ## 7. Your first 50 users
 
@@ -45,10 +46,12 @@ The AI only drafts and suggests. The student reviews and edits every draft, fixe
 
 ## 8. Not building (yet)
 
-- Automatic Gmail and Google Calendar logging. For now the student copies the draft into Gmail, marks it "sent" in our tracker, and logs chats there; our own reminders replace the calendar. We add Gmail/Calendar only if the core loop works early.
+- Automatic Gmail and Google Calendar logging. For now the app opens the draft in Gmail, Outlook or Mail, the student sends it and clicks "Mark as sent", and logs chats in the tracker; our own reminders replace the calendar.
 - Sending emails automatically
-- Scraping LinkedIn or connecting a LinkedIn account (LinkedIn's API doesn't allow it; we use the CSV export and pasted profiles)
+- Turning coffee chat notes into suggested field values and a thank-you draft
+- Drafting LinkedIn messages (emails only for now)
+- Scraping LinkedIn or connecting a LinkedIn account. LinkedIn's API doesn't allow it, and its terms forbid scraping. We use profile links with Apollo, pasted pages, and LinkedIn's export, which since Dec 2026 has only names and profile links.
 
 ## 9. Riskiest assumption
 
-Students' real bottleneck is writing accurate, personal emails and keeping track of follow-ups, and they will trust our drafts enough to send them with only small edits. If testers rewrite most of every draft, or say their real problem is finding the right people, the email writer isn't the product.
+Students' real bottleneck is writing accurate, personal emails and keeping track of follow-ups, and they will trust our drafts enough to send them with only small edits. If testers rewrite most of every draft, or say their real problem is finding the right people, the email writer isn't the product. A second risk: finding people depends on Apollo's coverage. In our first test (Dec 4) it matched 1 of 2 NYU student profiles and returned no email for either; working alumni may be covered better, which we still need to check.
