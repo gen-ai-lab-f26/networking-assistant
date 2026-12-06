@@ -382,7 +382,7 @@
 </div>
 <div id="toast" aria-live="polite"></div>
 
-<script src="factcheck.js?v=2026-12-05e"></script>
+<script src="factcheck.js?v=2026-12-06a"></script>
 <script>
 /* ============================================================
    Contacts, LinkedIn CSV import, ranking and reminders.
@@ -753,7 +753,7 @@ function renderDetail() {
       <div class="seg" role="group" aria-label="Tone">${Object.keys(TONES).map(t =>
         `<button aria-pressed="${t === tone}" onclick="setTone('${t}')">${t[0].toUpperCase() + t.slice(1)}</button>`).join("")}</div>
       <p class="row" style="margin-top:var(--s4)"><button class="primary big" id="draft-btn" onclick="draft()">✨ Write my email</button> <span id="draft-msg" class="msg"></span></p>
-      <p class="muted" style="margin:0;font-size:13px">Free, no account. To write it, we send this contact's profile and your setup to our AI (Claude, through OpenRouter). If it's busy, a free AI runs on your computer instead. Prefer ChatGPT? <a href="#" onclick="copyPrompt();return false">Copy the prompt</a>.</p>
+      <p class="muted" style="margin:0;font-size:13px">Free, no account. To write it, we send this contact's profile and your setup to our AI (through OpenRouter). If it's busy, a free AI runs on your computer instead. Prefer ChatGPT? <a href="#" onclick="copyPrompt();return false">Copy the prompt</a>.</p>
       <label for="d-subject">Subject</label><input id="d-subject" data-for="${c.id}" value="${esc(subject)}">
       <label for="d-body">Email</label><textarea id="d-body" data-for="${c.id}" style="min-height:220px" oninput="lastCheck=null; showCheck()" placeholder="Draft with AI, or paste or write your own.">${esc(body)}</textarea>
       <div id="check"></div>
@@ -997,9 +997,9 @@ if ("IntersectionObserver" in window) {
   document.querySelectorAll(".reveal").forEach((el, i) => { el.style.transitionDelay = i * 80 + "ms"; io.observe(el); });
 } else document.querySelectorAll(".reveal").forEach(el => el.classList.add("in"));
 </script>
-<script src="onboarding.js?v=2026-12-05e"></script>
-<script src="suggest.js?v=2026-12-05e"></script>
-<script src="ai.js?v=2026-12-05e"></script>
+<script src="onboarding.js?v=2026-12-06a"></script>
+<script src="suggest.js?v=2026-12-06a"></script>
+<script src="ai.js?v=2026-12-06a"></script>
 <script>
 /* The Bobcat guides the setup: waves hello, then cheers you on. */
 const _obRender = obRender;
