@@ -163,6 +163,9 @@
   .d-head { display:flex; gap:var(--s3); align-items:center; }
   .d-head h2 { margin:0; font-size:24px; }
   .li-link { font-size:13px; font-weight:600; }
+  .d-del { margin-left:auto; align-self:flex-start; font-size:13px; padding:6px 12px; color:var(--bad); }
+  .row-del { flex:none; padding:2px 8px; font-size:12px; line-height:1.4; color:var(--muted, #888); border-color:transparent; }
+  .row-del:hover { color:var(--bad); }
   .in-link { flex:none; font-size:12px; font-weight:700; padding:2px 8px; border-radius:var(--r-pill); border:1px solid var(--line, #ddd); color:var(--accent); text-decoration:none; }
   .in-link:hover { background:var(--accent-soft); }
   .steps { display:flex; gap:0; list-style:none; padding:0; margin:var(--s4) 0 var(--s2); overflow-x:auto; scrollbar-width:none; }
@@ -418,7 +421,7 @@
 </div>
 <div id="toast" aria-live="polite"></div>
 
-<script src="factcheck.js?v=2026-12-06e"></script>
+<script src="factcheck.js?v=2026-12-06f"></script>
 <script>
 /* ============================================================
    Contacts, LinkedIn CSV import, ranking and reminders.
@@ -760,7 +763,8 @@ function renderEveryone() {
   $("everyone").innerHTML = people.map(c =>
     `<li class="${c.id === selected ? "sel" : ""}" onclick="pick('${c.id}')"><span class="avatar">${esc(initials(c))}</span>
      <span class="li-main"><b>${esc(nameOf(c))}</b><span class="li-sub">${esc(c.company)}</span></span><span class="tag st-${c.status}">${label(c.status)}</span>
-     <a class="in-link" href="${esc(liHref(c)[0])}" target="_blank" rel="noopener" onclick="event.stopPropagation()" aria-label="${esc(liHref(c)[1])}: ${esc(nameOf(c))}" title="${esc(liHref(c)[1])}">in ↗</a></li>`).join("")
+     <a class="in-link" href="${esc(liHref(c)[0])}" target="_blank" rel="noopener" onclick="event.stopPropagation()" aria-label="${esc(liHref(c)[1])}: ${esc(nameOf(c))}" title="${esc(liHref(c)[1])}">in ↗</a>
+     <button class="ghost row-del" onclick="event.stopPropagation();deleteContact('${c.id}')" aria-label="Delete ${esc(nameOf(c))}" title="Delete">✕</button></li>`).join("")
     || `<li class="empty">${q ? "No match." : "No contacts yet."}</li>`;
 }
 
@@ -793,7 +797,8 @@ function renderDetail() {
   $("detail").innerHTML = `
     <div class="d-head"><span class="avatar lg">${esc(initials(c))}</span>
       <div><h2>${esc(nameOf(c))}</h2><div class="muted">${esc(c.position)}${c.company ? " · " + esc(c.company) : ""}${c.email ? " · " + esc(c.email) : ""}</div>
-      <a class="li-link" href="${esc(liHref(c)[0])}" target="_blank" rel="noopener">${liHref(c)[1]} ↗</a></div></div>
+      <a class="li-link" href="${esc(liHref(c)[0])}" target="_blank" rel="noopener">${liHref(c)[1]} ↗</a></div>
+      <button class="ghost d-del" onclick="deleteContact()" aria-label="Delete ${esc(nameOf(c))}">Delete</button></div>
     <ol class="steps" aria-label="Status">${STATUSES.map((s, i) =>
       `<li><button class="${i < at ? "done" : i === at ? "now" : ""}" ${i === at ? 'aria-current="step"' : ""} onclick="setStatusTo('${s}')">${label(s)}</button></li>`).join("")}</ol>
     ${reminders(c).some(r => r.kind === "follow-up") ? `<p class="row"><button class="primary" onclick="markFollowedUp()">I followed up</button></p>` : ""}
@@ -946,9 +951,10 @@ function saveContact() {
   Object.assign(c, { custom, email: $("d-email").value.trim(), linkedin_url: li && !/^https?:\/\//i.test(li) ? "https://" + li : li, profile_text: $("d-profile").value });
   update(); $("save-msg").textContent = "Saved.";
 }
-function deleteContact() {
-  if (!confirm("Delete this contact? This can't be undone.")) return;
-  S.contacts = S.contacts.filter(c => c.id !== selected); selected = null; update();
+function deleteContact(id = selected) {
+  const c = S.contacts.find(x => x.id === id); if (!c) return;
+  if (!confirm(`Delete ${nameOf(c)}? Their draft, notes and history go too. This can't be undone.`)) return;
+  S.contacts = S.contacts.filter(x => x.id !== id); if (selected === id) selected = null; update();
 }
 function setStatusTo(s) {
   const c = current(); if (!c || c.status === s) return;
@@ -1146,9 +1152,9 @@ if ("IntersectionObserver" in window) {
   document.querySelectorAll(".reveal").forEach((el, i) => { el.style.transitionDelay = i * 80 + "ms"; io.observe(el); });
 } else document.querySelectorAll(".reveal").forEach(el => el.classList.add("in"));
 </script>
-<script src="onboarding.js?v=2026-12-06e"></script>
-<script src="suggest.js?v=2026-12-06e"></script>
-<script src="ai.js?v=2026-12-06e"></script>
+<script src="onboarding.js?v=2026-12-06f"></script>
+<script src="suggest.js?v=2026-12-06f"></script>
+<script src="ai.js?v=2026-12-06f"></script>
 <script>
 /* The Bobcat guides the setup: waves hello, then cheers you on. */
 const _obRender = obRender;
