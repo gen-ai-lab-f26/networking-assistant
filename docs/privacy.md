@@ -36,8 +36,8 @@ The app never sends email for you. Open draft in Gmail, Outlook or the Mail app 
 
 ## Deleting your data
 
-- **Your saved copy:** in the app, open Settings → Use on other devices (sync) and click **Delete my saved copy**. It's removed from our database right away.
-- **This browser's copy:** click **Sign out and clear this browser**, or clear your browser data.
+- **Your saved copy:** in the app, click your picture (top right) → **Account and data** → **Delete my saved copy**. It's removed from our database right away.
+- **This browser's copy:** in the same place, click **Sign out and clear this browser**, or clear your browser data.
 - **Everything, including your sign-in record:** email us and we'll delete it.
 
 ## Contact
