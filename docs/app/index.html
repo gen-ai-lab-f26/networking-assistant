@@ -482,7 +482,7 @@
     </details>
     <details id="d-backup">
       <summary>Back up to a file</summary>
-      <p class="muted">Without sync, clearing browser data deletes everything. A backup file is a copy you keep yourself.</p>
+      <p class="muted">If you're not signed in, clearing browser data deletes everything. A backup file is a copy you keep yourself.</p>
       <p class="row"><button onclick="exportData()">Download backup</button></p>
       <label for="restore">Restore from a backup file</label><input type="file" id="restore" accept=".json">
       <p class="row"><button onclick="restoreData()">Restore</button> <span id="restore-msg" class="msg"></span></p>
@@ -1682,7 +1682,7 @@ if ("IntersectionObserver" in window) {
   document.querySelectorAll(".reveal").forEach((el, i) => { el.style.transitionDelay = i * 80 + "ms"; io.observe(el); });
 } else document.querySelectorAll(".reveal").forEach(el => el.classList.add("in"));
 </script>
-<script src="onboarding.js?v=2026-12-07y"></script>
+<script src="onboarding.js?v=2026-12-08a"></script>
 <script src="suggest.js?v=2026-12-07w"></script>
 <script src="ai.js?v=2026-12-07w"></script>
 <script src="tracker.js?v=2026-12-07w"></script>
