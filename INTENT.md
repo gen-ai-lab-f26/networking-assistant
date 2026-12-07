@@ -33,9 +33,9 @@ The AI only drafts. The student reviews and edits every draft, and fixes or remo
 
 ## 6. What one run costs
 
-- **Cost per run:** about $0.0002 (one run = one email draft from one profile). Drafts go through our Cloudflare Worker to OpenRouter (model: DeepSeek V4.1 Flash, listed at $0.05 per million input tokens and $0.48 per million output tokens). At most about $0.0013, because the Worker caps each request at about 7,500 tokens in and 2,000 out.
-- **How you measured it:** Estimated, not yet measured: a typical draft sends about 1,500 tokens (instructions, the contact's profile, the student's background) and gets about 300 back, times the listed price. To confirm it, generate 10 drafts, compare OpenRouter credit before and after, and divide by 10.
-- **Per month for 50 users:** 50 users × about 80 drafts each (20 a week, from section 1) = 4,000 drafts × about $0.0002 = about $0.90 a month (at most about $5.40 if every draft hit the cap). Hosting is $0: GitHub Pages, Cloudflare's free Workers plan, and Supabase's free plan for Google sign-in and saved work. Apollo's free plan is $0 but gives the whole team only about 95 lookups a month (40 a day), far short of 50 users; covering them needs a paid Apollo plan (`$[price]`). Apollo is the real cost and limit.
+- **Cost per run:** about $0.00013 (one run = one email draft from one profile), measured. Drafts go through our Cloudflare Worker to OpenRouter (model: DeepSeek V4.1 Flash, with its "thinking" turned off, since a short email doesn't need it and it was using up the reply budget). Our 10 test drafts used short made-up profiles; a student with a full resume and "about me" sends more text, so expect up to about $0.0003.
+- **How you measured it:** On Dec 7 we generated 10 drafts through our server, which returns OpenRouter's reported cost for each one. They averaged 372 tokens in and 152 out, and cost $0.00008 to $0.00019 each, $0.0013 for all 10 (about 2 seconds each, none empty).
+- **Per month for 50 users:** 50 users × about 80 drafts each (20 a week, from section 1) = 4,000 drafts × about $0.00013 = about $0.50 a month, or up to about $1.20 if every student has a full resume and "about me" set up. Hosting is $0: GitHub Pages, Cloudflare's free Workers plan, and Supabase's free plan for Google sign-in and saved work. Apollo's free plan is $0 but gives the whole team only about 95 lookups a month (40 a day), far short of 50 users; covering them needs a paid Apollo plan (`$[price]`). Apollo is the real cost and limit.
 
 ## 7. Your first 50 users
 
