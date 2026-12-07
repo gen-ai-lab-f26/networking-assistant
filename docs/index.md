@@ -24,7 +24,7 @@ For NYU students recruiting for internships: keep every networking contact in on
 ## How it works
 
 1. **In:** a LinkedIn profile link, a copied page of LinkedIn search results, or the official connections CSV, plus the student's own background (job goals, resume and an AI-written summary). The student picks which fields to track per contact (for example title, hobby, how we met).
-2. **The AI:** drafts a short personalized cold email from the saved profile. Apollo.io looks up a work email, title and past jobs when the student clicks. [Not built yet: turning coffee chat notes into suggested field values and a thank-you note.]
+2. **The AI:** drafts a short personalized cold email from the saved profile. Apollo.io looks up a work email, title and past jobs when the student clicks.
 3. **Code checks:** every name, company, role and school in a draft is checked against the saved profile; anything unsupported is flagged and blocked. Who to contact first is ranked by visible rules (NYU alum, same club, target role).
 4. **A person approves:** the student edits every draft and sends it themselves; the app never sends anything. The student decides whether to trust an Apollo.io email (we say when Apollo.io isn't sure).
 5. **Out:** a ready-to-send draft that opens in Gmail, Outlook or the Mail app, and a tracker where the student marks each email sent and logs each chat, with thank-you and follow-up reminders. Nothing is logged from Gmail or a calendar automatically.
@@ -61,9 +61,9 @@ Baseline: [doing it by hand, or a plain AI chat]. The full log is in [TEST_LOG.m
 
 ## What it costs
 
-**Per run:** [$0.00], measured by generating 10 drafts and dividing the credit used by 10.
+**Per run:** about $0.0002 per email draft (estimated, not yet measured). Drafts use DeepSeek V4.1 Flash through OpenRouter, listed at $0.05 per million input tokens and $0.48 per million output tokens. A typical draft sends about 1,500 tokens (our instructions, the contact's profile and the student's background) and gets back about 300. Our server caps every request, so even the largest possible draft costs at most about $0.0013.
 
-**At 50 users:** [Your estimate for a week of real use.]
+**At 50 users:** 50 students × about 80 drafts a month (20 a week) = 4,000 drafts, so about $0.90 a month for the AI, and at most about $5.40 if every draft hit the cap. Hosting is $0 (GitHub Pages, Cloudflare Workers and Supabase free plans). The real limit is Apollo.io: its free plan gives the whole team about 95 lookups a month, so 50 users would need a paid plan.
 
 ## Our call
 
@@ -89,4 +89,4 @@ We merged two ideas into one product: Maverick's networking assistant (contact t
 
 [Name: what they owned. One line each.]
 
-Models and tools used: [List them.]
+Models and tools used: DeepSeek V4.1 Flash through OpenRouter (email drafts); Chrome's built-in AI (Gemini Nano) and Qwen2.5 1.5B running in the browser with WebLLM (free backups when our server can't answer); Apollo.io (work emails, titles and past jobs); Cloudflare Workers (our server, which holds the keys); Supabase with Google sign-in (saved work); GitHub Pages (hosting); Google Forms (feedback); Claude Code (coding agent).
