@@ -435,7 +435,7 @@
 </div>
 <div id="toast" aria-live="polite"></div>
 
-<script src="factcheck.js?v=2026-12-06o"></script>
+<script src="factcheck.js?v=2026-12-06p"></script>
 <script>
 /* ============================================================
    Contacts, LinkedIn CSV import, ranking and reminders.
@@ -1380,9 +1380,9 @@ if ("IntersectionObserver" in window) {
   document.querySelectorAll(".reveal").forEach((el, i) => { el.style.transitionDelay = i * 80 + "ms"; io.observe(el); });
 } else document.querySelectorAll(".reveal").forEach(el => el.classList.add("in"));
 </script>
-<script src="onboarding.js?v=2026-12-06o"></script>
-<script src="suggest.js?v=2026-12-06o"></script>
-<script src="ai.js?v=2026-12-06o"></script>
+<script src="onboarding.js?v=2026-12-06p"></script>
+<script src="suggest.js?v=2026-12-06p"></script>
+<script src="ai.js?v=2026-12-06p"></script>
 <script>
 /* The Bobcat guides the setup: waves hello, then cheers you on. */
 const _obRender = obRender;
@@ -1392,7 +1392,7 @@ obRender = function () {
   $("ob-body").insertAdjacentHTML("afterbegin", `<div class="ob-guide">${bobcat(obStep === 0 ? "wave" : "happy")}<p>${say}</p></div>`);
 };
 const _obNext = obNext;
-obNext = function () { const last = obStep === 2; _obNext(); if (last) celebrate("You're set. Let's find your people.", true); };
+obNext = function () { const last = obStep === 2; _obNext(); if (last && $("ob").hidden) celebrate("You're set. Let's find your people.", true); };
 </script>
 </body>
 </html>
