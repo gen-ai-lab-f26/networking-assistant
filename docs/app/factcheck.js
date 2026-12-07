@@ -8,6 +8,8 @@
    - Job titles are checked in any case ("managing director").
    - A multi-word name must appear in that order ("Stanley Morgan" is
      not "Morgan Stanley").
+   - Everyday words ("Fellow", "Coffee Chat") pass even when capitalized,
+     and so do small words ("Your", "With") and words the student allowed.
    ============================================================ */
 const COMMON = new Set(`a about after again all also am an and any are as at be because been before
 being best but by can could dear did do does doing during each few for from
@@ -23,6 +25,21 @@ recently currently especially also again`.split(/\s+/));
 const ALWAYS_OK = new Set(`monday tuesday wednesday thursday friday saturday sunday january february
 march april may june july august september october november december
 linkedin email subject re mr ms mrs dr`.split(/\s+/));
+/* Everyday words in networking emails. Capitalized ("Fellow NYU student", "Coffee Chat Request")
+   they're still not names, so they never need proof. Names, firms, schools, titles and years are still checked. */
+const EVERYDAY = new Set(`admire advice afternoon alum alumna alumni alumnus alums appreciate appreciated aspiring base
+brief call calls career careers chat chats checking cheers classmate coffee connect
+connecting connection conversation curious evening experience experiences fellow fellows field follow following
+future fwd go grateful gratitude greetings guidance happy hear hello hopeful industry insight
+insights inspired inspiring interest interested internship internships intro introducing introduction introductions journey
+learn learning meet meeting meetings minutes month morning network networking next note
+opportunities opportunity out outreach path peer perspective perspectives pleasure position positions potential
+question questions quick reaching recruiting recruitment regards request requests role roles short
+speak story student students summer talk team time today tomorrow touch week
+weeks wishes work working
+us ours mine myself yourself ourselves every both either neither between among around across without within upon onto off down since though although whether might must shall cannot can't don't didn't won't isn't wasn't i'd`.split(/\s+/));
+/* Small everyday words ("Your", "With", "About") pass anywhere too. Not "Will", which can be a name. */
+const SMALL_OK = [...COMMON].filter(w => w !== "will");
 const CONNECTORS = new Set(["of", "and", "&", "the", "de", "for"]);
 const PRONOUN_I = new Set(["i", "i'm", "i've", "i'd", "i'll"]);
 const TOKEN = /[A-Za-z][A-Za-z0-9&'’.\-]*|\d{4}/g;
@@ -92,7 +109,8 @@ function containsRun(seq, run) {
   return false;
 }
 
-function factCheck(draft, profileText = "", background = "", extra = []) {
+function factCheck(draft, profileText = "", background = "", extra = [], okWords = []) {
+  const ok = new Set([...ALWAYS_OK, ...EVERYDAY, ...SMALL_OK, ...okWords.map(norm)]);
   const [trustedProfile, orders] = splitInstructions(profileText);
   const sources = [trustedProfile, background, ...extra].filter(Boolean);
   const allowed = new Set(tokens(sources.join(" ")).map(t => norm(t.text)));
@@ -106,13 +124,13 @@ function factCheck(draft, profileText = "", background = "", extra = []) {
     const content = words.filter(w => !CONNECTORS.has(w.toLowerCase()));
     if (!content.length) continue;
     if (content.length === 1 && !isDigits(content[0]) && isSentenceStart(draft, startOf())) continue;
-    const unsupported = content.filter(w => !allowed.has(norm(w)) && !ALWAYS_OK.has(norm(w)) && norm(w) !== "i");
+    const unsupported = content.filter(w => !allowed.has(norm(w)) && !ok.has(norm(w)) && norm(w) !== "i");
     if (unsupported.length) { flags.push({ text: words.join(" "), unsupported }); continue; }
     // Every word is known: a name of two or more words must also appear in that order.
-    const run = content.map(norm).filter(w => !ALWAYS_OK.has(w) && w !== "i");
+    const run = content.map(norm).filter(w => !ok.has(w) && w !== "i");
     if (run.length > 1 && !containsRun(sequence, run)) {
       const phrase = words.join(" ").replace(/[.!?]+$/, "");
-      flags.push({ text: phrase, unsupported: [`${phrase} (not in this order)`] });
+      flags.push({ text: phrase, unsupported: [`${phrase} (not in this order)`], kind: "order" });
     }
   }
   // Job titles in any case.
@@ -120,7 +138,7 @@ function factCheck(draft, profileText = "", background = "", extra = []) {
     const title = m[0];
     if (new RegExp("\\b" + escRe(title.toLowerCase()) + "\\b").test(trustedLower)) continue;
     if (flags.some(f => f.text.toLowerCase().includes(title.toLowerCase()))) continue;
-    flags.push({ text: title, unsupported: [title] });
+    flags.push({ text: title, unsupported: [title], kind: "title" });
   }
   return { ok: flags.length === 0, flags, warnings: orders };
 }
