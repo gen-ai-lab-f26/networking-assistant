@@ -82,7 +82,7 @@ function obRender() {
     <ol class="ob-how">
       <li><button onclick="obCopy()">Copy prompt</button> <span id="ob-copy-msg" class="msg"></span>
         <details><summary class="muted">See the prompt</summary><div class="note" style="white-space:pre-wrap">${esc(ABOUT_ME_PROMPT)}</div></details></li>
-      <li>Paste it into your main AI chat: <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a>, <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a> or <a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a> ↗</li>
+      <li>Paste it into your main AI chat (the one you use most, so it already knows you): <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a>, <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a> or <a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a> ↗</li>
       <li>Paste the AI's answer below (not the prompt)</li>
     </ol>
     <label>The AI's answer (delete anything that isn't true)</label><textarea id="ob-about" style="min-height:140px" placeholder="Paste what the AI wrote about you" oninput="obAboutCheck()">${esc(me.about_me)}</textarea>
