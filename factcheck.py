@@ -47,6 +47,7 @@ opportunities opportunity out outreach path peer perspective perspectives pleasu
 question questions quick reaching recruiting recruitment regards request requests role roles short
 speak story student students summer talk team time today tomorrow touch week
 weeks wishes work working
+minute zoom teams phone virtual ib ibd pe vc m&a s&t er dcm ecm hf
 us ours mine myself yourself ourselves every both either neither between among around across without within upon onto off down since though although whether might must shall cannot can't don't didn't won't isn't wasn't i'd
 """.split())
 # Small everyday words ("Your", "With") pass anywhere too. Not "Will", which can be a name.
