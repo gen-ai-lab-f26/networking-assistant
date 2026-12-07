@@ -237,7 +237,7 @@
 
   /* Toast + confetti */
   #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:40; pointer-events:none; }
-  .mark-sent { animation:mark-in 400ms var(--spring); }
+  .mark-sent { animation:mark-in 400ms var(--spring); } span.mark-sent { align-self:center; font-size:14px; font-weight:600; }
   @keyframes mark-in { from { opacity:0; transform:scale(.85); } }
   .toast { display:flex; align-items:center; gap:var(--s2); background:var(--ink); color:var(--bg); padding:8px 18px 8px 8px; border-radius:var(--r-pill);
            font-weight:600; box-shadow:var(--shadow-lift); animation:toast 2600ms var(--ease) forwards; }
@@ -437,7 +437,7 @@
 </div>
 <div id="toast" aria-live="polite"></div>
 
-<script src="factcheck.js?v=2026-12-07j"></script>
+<script src="factcheck.js?v=2026-12-07k"></script>
 <script>
 /* ============================================================
    Contacts, LinkedIn CSV import, ranking and reminders.
@@ -658,7 +658,8 @@ async function syncPush() {
 }
 function useData(d) {
   S = { me: { ...DEFAULT_ME, ...d.me }, contacts: d.contacts || [] };
-  selected = null; store.set(KEY, JSON.stringify(S)); render();
+  if (!S.contacts.some(c => c.id === selected)) selected = null;
+  store.set(KEY, JSON.stringify(S)); render();
 }
 /* Load the synced copy. This browser's own unsynced changes win, unless they just opened their link. */
 async function syncPull(fromLink = false) {
@@ -1217,17 +1218,19 @@ function sendVia(app) {
 function askSentFor() {
   let a; try { a = JSON.parse(localStorage.getItem("na-ask-sent")); } catch {}
   const c = a && S.contacts.find(x => x.id === a.id);
-  if (!c || Date.now() >= a.until || !["new", "drafted"].includes(c.status)) { localStorage.removeItem("na-ask-sent"); return null; }
+  if (!c || Date.now() >= a.until) { localStorage.removeItem("na-ask-sent"); return null; }
   clearTimeout(askSentFor.t); askSentFor.t = setTimeout(hideAskSent, a.until - Date.now());
   return c;
 }
 function askSentButton(c) {
-  return askSentFor() === c ? ` <button class="primary mark-sent" id="mark-sent" onclick="markSent('${c.id}')">Mark sent?</button>` : "";
+  if (askSentFor() !== c) return "";
+  return ["new", "drafted"].includes(c.status)
+    ? ` <button class="primary mark-sent" id="mark-sent" onclick="markSent('${c.id}')">Mark sent?</button>`
+    : ` <span class="muted mark-sent" id="mark-sent">Already marked ${esc(label(c.status))} ✓</span>`;
 }
 function askSent(c) {
-  if (!["new", "drafted"].includes(c.status)) return hideAskSent();
   localStorage.setItem("na-ask-sent", JSON.stringify({ id: c.id, until: Date.now() + 5 * 60 * 1000 }));
-  if (!$("mark-sent")) $("copy")?.insertAdjacentHTML("afterend", askSentButton(c));
+  $("mark-sent")?.remove(); $("copy")?.insertAdjacentHTML("afterend", askSentButton(c));
 }
 function hideAskSent() { localStorage.removeItem("na-ask-sent"); clearTimeout(askSentFor.t); $("mark-sent")?.remove(); }
 function markSent(id) {
@@ -1403,10 +1406,10 @@ if ("IntersectionObserver" in window) {
   document.querySelectorAll(".reveal").forEach((el, i) => { el.style.transitionDelay = i * 80 + "ms"; io.observe(el); });
 } else document.querySelectorAll(".reveal").forEach(el => el.classList.add("in"));
 </script>
-<script src="onboarding.js?v=2026-12-07j"></script>
-<script src="suggest.js?v=2026-12-07j"></script>
-<script src="ai.js?v=2026-12-07j"></script>
-<script src="tracker.js?v=2026-12-07j"></script>
+<script src="onboarding.js?v=2026-12-07k"></script>
+<script src="suggest.js?v=2026-12-07k"></script>
+<script src="ai.js?v=2026-12-07k"></script>
+<script src="tracker.js?v=2026-12-07k"></script>
 <script>
 /* The Bobcat guides the setup: waves hello, then cheers you on. */
 const _obRender = obRender;
