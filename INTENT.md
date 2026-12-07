@@ -35,7 +35,7 @@ The AI only drafts. The student reviews and edits every draft, and fixes or remo
 
 - **Cost per run:** `$[measure]` (one run = one email draft from one profile). Drafts go through our Cloudflare Worker to OpenRouter (model: `[Jia: model name]`). Not measured yet.
 - **How you measured it:** Generate 10 drafts, compare OpenRouter credit before and after, divide by 10.
-- **Per month for 50 users:** 50 users × about 80 drafts each (20 a week, from section 1) = 4,000 drafts × cost per run = `$[4,000 × cost per run]`. Hosting is $0: GitHub Pages and Cloudflare's free Workers plan. Apollo's free plan is $0 but gives the whole team only about 95 lookups a month (40 a day), far short of 50 users; covering them needs a paid Apollo plan (`$[price]`). Apollo is the real cost and limit.
+- **Per month for 50 users:** 50 users × about 80 drafts each (20 a week, from section 1) = 4,000 drafts × cost per run = `$[4,000 × cost per run]`. Hosting is $0: GitHub Pages, Cloudflare's free Workers plan, and Supabase's free plan for Google sign-in and saved work. Apollo's free plan is $0 but gives the whole team only about 95 lookups a month (40 a day), far short of 50 users; covering them needs a paid Apollo plan (`$[price]`). Apollo is the real cost and limit.
 
 ## 7. Your first 50 users
 
