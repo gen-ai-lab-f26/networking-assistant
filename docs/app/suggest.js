@@ -12,6 +12,9 @@
      from it wait in a "fill in" queue. Read in this browser only.
    - The top 3 filled-in people by the visible rules are shown as cards:
      a one-line "who they are" and short tags, from saved info, no AI.
+   - Layout: this card sits left of "Who to contact next", so people added
+     here visibly land in the list next to it. Adding one person by link
+     lives in the Everyone card.
    - Draft opens the draft. Save keeps them for later. Skip hides them.
      Either way the next person fills the spot, so there are always 3.
    Loaded after onboarding.js; uses S, $, esc, rank, pick, update, etc.
@@ -246,40 +249,24 @@ function renderLinkedinCard() {
   const info = S.me.linkedin_imported;
   card.innerHTML = `
     <div class="card-head"><h2>Find people to contact</h2></div>
-    <p class="muted" style="margin:0 0 var(--s3)">Two ways to add people. Either way, we rank them in "Who to contact next".</p>
-    <div class="li-opts">
-      <div class="li-opt li-one">
-        <div class="li-one-text"><h3>Add one person</h3>
-          <p class="muted">On their LinkedIn profile, copy the link from the address bar and paste it here.
-            We fill in their title, company, work email and past jobs.</p></div>
-        <div class="li-one-form">
-          <label for="li-one" class="sr-only">Their LinkedIn link</label>
-          <div class="to-row"><input id="li-one" type="url" placeholder="linkedin.com/in/their-name" onkeydown="if(event.key==='Enter')addFromLink()">
-            <button id="li-one-btn" class="primary" onclick="addFromLink()">Add</button></div>
-          <p id="li-one-msg" class="msg"></p>
-        </div>
-      </div>
-      <div class="li-opt">
-        <h3>Add a whole page of people</h3>
-        <ol class="li-steps">
-          <li><span class="li-num">1</span><div><b>Open a LinkedIn search.</b> These are built from your setup:
-            <div class="row li-links">${links}
-              <a class="btn" href="${LI_ALUMNI_URL}" target="_blank" rel="noopener">NYU Stern alumni page ↗</a>
-              <a class="btn" href="${LI_CONNECTIONS_URL}" target="_blank" rel="noopener">My connections ↗</a></div></div></li>
-          <li><span class="li-num">2</span><div><b>Copy the results page.</b> Press Cmd+A, then Cmd+C (Ctrl+A, Ctrl+C on Windows).</div></li>
-          <li><span class="li-num">3</span><div><b>Paste it below</b> and click Add everyone.</div></li>
-        </ol>
-        <label for="li-paste" class="sr-only">The copied LinkedIn page</label>
-        <textarea id="li-paste" placeholder="Paste the copied page here" style="min-height:96px"></textarea>
-        <div class="row" style="margin-top:var(--s2)"><button class="primary" onclick="addFromPaste()">Add everyone</button></div>
-        <p id="li-msg" class="msg"></p>
-      </div>
-    </div>
+    <p class="muted" style="margin:0 0 var(--s2)">Add a whole page of people at once. They show up ranked in "Who to contact next".</p>
+    <ol class="li-steps">
+      <li><span class="li-num">1</span><div><b>Open a LinkedIn search.</b> These are built from your setup:
+        <div class="row li-links">${links}
+          <a class="btn" href="${LI_ALUMNI_URL}" target="_blank" rel="noopener">NYU Stern alumni page ↗</a>
+          <a class="btn" href="${LI_CONNECTIONS_URL}" target="_blank" rel="noopener">My connections ↗</a></div></div></li>
+      <li><span class="li-num">2</span><div><b>Copy the whole page, not the link.</b> Click anywhere on the results, press Cmd+A to select everything, then Cmd+C (Ctrl+A, Ctrl+C on Windows). Copying the web address won't work.</div></li>
+      <li><span class="li-num">3</span><div><b>Paste it all below</b> and click Add everyone. Don't worry about the menus, ads and other clutter that come with it: we pull out just the names, titles, companies and locations and ignore the rest.</div></li>
+    </ol>
+    <label for="li-paste" class="sr-only">The copied LinkedIn page</label>
+    <textarea id="li-paste" placeholder="Paste the whole copied page here" style="min-height:96px"></textarea>
+    <div class="row" style="margin-top:var(--s2)"><button class="primary" onclick="addFromPaste()">Add everyone</button></div>
+    <p id="li-msg" class="msg"></p>
     <p class="muted li-foot">Just looking? <button class="link" onclick="loadSample()">Try 3 sample contacts</button>.
       Have an old Connections.csv? <label for="li-file" class="link">Attach it</label>.
       ${info ? `${info.count} people came from a connections file on ${new Date(info.at).toLocaleDateString()}.` : ""}
       <input type="file" id="li-file" accept=".zip,.csv" hidden onchange="liAttach(this.files[0])"><br>
-      We only read what you paste and never log in to LinkedIn. A single link is looked up with Apollo.</p>`;
+      We only read what you paste and never log in to LinkedIn.</p>`;
   $("li-paste").addEventListener("paste", grabProfileLinks);
 }
 
@@ -314,7 +301,7 @@ function renderWho() {
   const fill = toFill();
   $("ranked").innerHTML = top.length ? top.map(whoCard).join("")
     + (top.length < WHO_COUNT ? `<li class="empty">${fill.length ? "Fill in more people below to get a full 3." : "That's everyone left to suggest. Search LinkedIn or add people."}</li>` : "")
-    : `<li class="empty">${fill.length ? "Fill in a few people below and your top 3 shows up here." : S.contacts.length ? "No one new to suggest. Search LinkedIn, add people, or undo a skip below." : "Paste a LinkedIn search page above to get your top 3."}</li>`;
+    : `<li class="empty">${fill.length ? "Fill in a few people below and your top 3 shows up here." : S.contacts.length ? "No one new to suggest. Search LinkedIn, add people, or undo a skip below." : "Paste a LinkedIn search page into Find people to get your top 3."}</li>`;
   top.forEach(r => whoSeen.add(r.id));
 
   const saved = S.contacts.filter(c => c.saved), skipped = S.contacts.filter(c => c.skipped);
@@ -332,7 +319,6 @@ function renderWho() {
 (function setupSuggest() {
   const css = document.createElement("style");
   css.textContent = `
-    #li-card { margin-bottom:var(--s4); }
     #li-card.todo { border:2px dashed var(--accent); }
     #li-card.drag { background:var(--accent-soft); }
     #ranked li.who { cursor:default; align-items:flex-start; padding:var(--s3); margin:0 0 var(--s2); border:1px solid var(--line); }
@@ -345,17 +331,16 @@ function renderWho() {
     #who-more details { margin-top:var(--s3); } #who-more summary { cursor:pointer; }
     .who-small li { cursor:default; align-items:center; } .who-small li:hover { transform:none; }
     .who-small button, .who-small .btn { padding:5px 12px; font-size:13px; }
-    .li-opts { display:grid; gap:var(--s3); }
-    .li-opts h3 { margin:0 0 var(--s1); font-size:16px; text-transform:none; letter-spacing:0; color:var(--ink); } .li-opts p { margin-top:0; }
-    .li-one { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--s4); align-items:center; }
-    .li-one-text p, .li-one-form .msg { margin-bottom:0; } .li-one-form .msg:empty { display:none; }
-    @media (max-width:900px) { .li-one { grid-template-columns:1fr; gap:var(--s2); } }
-    .li-steps { list-style:none; padding:0; margin:var(--s2) 0 var(--s3); display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--s4); }
-    @media (max-width:900px) { .li-steps { grid-template-columns:1fr; gap:var(--s2); } }
+    .li-steps { list-style:none; padding:0; margin:var(--s2) 0 var(--s3); display:grid; gap:var(--s3); }
+    #find-row { display:grid; gap:var(--s4); margin-bottom:var(--s4); }
+    #find-row > .card { margin-bottom:0; min-width:0; }
+    @media (min-width:900px) { #find-row { grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:start; } }
+    .add-one { padding:var(--s3); margin:0 0 var(--s3); border:1px solid var(--line); border-radius:var(--r-sm); }
+    .add-one label { margin-top:0; font-weight:600; color:var(--ink); } .add-one .muted { font-size:13px; margin:2px 0 var(--s2); }
+    .add-one .msg:empty { display:none; } .add-one .msg { margin:var(--s2) 0 0; }
     .li-steps li { display:flex; gap:var(--s2); align-items:flex-start; }
     .li-num { flex:0 0 24px; height:24px; border-radius:50%; background:var(--accent-fill); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:600; font-size:13px; }
     .li-steps .li-links { margin:var(--s2) 0 0; }
-    .li-opt { padding:var(--s3); border:1px solid var(--line); border-radius:var(--r-sm); }
     .li-foot { font-size:13px; margin:var(--s3) 0 0; }
     .link { display:inline; padding:0; margin:0; border:0; background:none; font:inherit; font-size:inherit; font-weight:600; color:var(--accent); text-decoration:underline; cursor:pointer; }
     .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
@@ -365,8 +350,21 @@ function renderWho() {
 
   const card = document.createElement("div");
   card.className = "card"; card.id = "li-card";
+  // Find people on the left, Who to contact next on the right, so new people visibly land next door.
+  const row = document.createElement("div"); row.id = "find-row";
   const slot = $("setup-slot");
-  if (slot) slot.after(card); else document.querySelector("main").prepend(card);
+  if (slot) slot.after(row); else document.querySelector("main").prepend(row);
+  row.append(card);
+  if ($("who-card")) row.append($("who-card"));
+
+  // Add one person by link lives in Everyone.
+  const one = document.createElement("div"); one.className = "add-one";
+  one.innerHTML = `<label for="li-one">Add one person by their LinkedIn link</label>
+    <p class="muted">On their LinkedIn profile, copy the link from the address bar and paste it here. We fill in their title, company, work email and past jobs (looked up with Apollo).</p>
+    <div class="to-row"><input id="li-one" type="url" placeholder="linkedin.com/in/their-name" onkeydown="if(event.key==='Enter')addFromLink()">
+      <button id="li-one-btn" class="primary" onclick="addFromLink()">Add</button></div>
+    <p id="li-one-msg" class="msg"></p>`;
+  if ($("filter")) $("filter").before(one);
   card.addEventListener("dragover", e => { e.preventDefault(); card.classList.add("drag"); });
   card.addEventListener("dragleave", () => card.classList.remove("drag"));
   card.addEventListener("drop", e => { e.preventDefault(); card.classList.remove("drag"); liAttach(e.dataTransfer.files[0]); });
