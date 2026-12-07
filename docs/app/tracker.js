@@ -1,7 +1,7 @@
 /* ============================================================
    Tracker: one page with everyone you're reaching out to.
    - Open it with the Tracker button (or #tracker in the address).
-   - Filter by status or "Needs action", search by name or company.
+   - Opens on Drafted. Filter by status or "Needs action"; search by name/company, first name or last name.
    - Each row shows the status (change it from a menu), when it last
      changed, and the next step with its due date.
    - Changing a status here only updates the tracker. Nothing is sent.
@@ -9,7 +9,7 @@
    STATUSES, setStatus, reminders, update, render, pick, celebrate.
    ============================================================ */
 const DAY_MS = 24 * 60 * 60 * 1000;
-let trackerFilter = "all", trackerQuery = "";
+let trackerFilter = "drafted", trackerQuery = "", trackerNameBy = "any";
 
 /* What to do next for one person, from their status and dates. */
 function nextStep(c, now = new Date()) {
@@ -45,11 +45,15 @@ function ago(d, now = new Date()) {
     : d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 /* The rows to show: filter, search, then people who need action first, most recent next. */
-function trackerRows(contacts, filter = "all", query = "", now = new Date()) {
+/* by: "any" searches name, company and job title; "first" or "last" match the start of that name only. */
+function trackerRows(contacts, filter = "all", query = "", now = new Date(), by = "any") {
   const q = query.trim().toLowerCase();
+  const hit = c => by === "first" ? (c.first_name || "").toLowerCase().startsWith(q)
+    : by === "last" ? (c.last_name || "").toLowerCase().startsWith(q)
+    : [nameOf(c), c.company, c.position].join(" ").toLowerCase().includes(q);
   return contacts
     .filter(c => filter === "all" ? true : filter === "action" ? needsAction(c, now) : c.status === filter)
-    .filter(c => !q || [nameOf(c), c.company, c.position].join(" ").toLowerCase().includes(q))
+    .filter(c => !q || hit(c))
     .map(c => ({ c, act: needsAction(c, now), at: lastActivity(c) }))
     .sort((a, b) => (b.act - a.act) || ((b.at || 0) - (a.at || 0)))
     .map(r => r.c);
@@ -87,6 +91,8 @@ function closeTracker(id) {
 }
 function showTracker() {
   const landing = !$("landing").hidden, on = trackerOpen() && !landing;
+  const opening = on && $("tracker").hidden;
+  if (opening && !trackerFocus) { trackerFilter = "drafted"; trackerQuery = ""; }
   $("tracker").hidden = !on;
   $("tracker").style.paddingBottom = "";
   if (on) { $("app").hidden = true; renderTracker(); const id = trackerFocus; trackerFocus = null; if (id) focusTrackerRow(id); else scrollTo(0, 0); }
@@ -111,7 +117,7 @@ function renderTracker() {
   const count = f => f === "all" ? all.length : f === "action" ? all.filter(c => needsAction(c, now)).length : all.filter(c => c.status === f).length;
   const chip = (f, text) => `<button class="tr-chip${trackerFilter === f ? " on" : ""}${f === "action" && count(f) ? " hot" : ""}" aria-pressed="${trackerFilter === f}"
     onclick="setTrackerFilter('${f}')">${text} <span>${count(f)}</span></button>`;
-  const rows = trackerRows(all, trackerFilter, trackerQuery, now);
+  const rows = trackerRows(all, trackerFilter, trackerQuery, now, trackerNameBy);
   const row = c => {
     const n = nextStep(c, now), li = c.linkedin_url && !/\/in\/sample-/.test(c.linkedin_url) ? c.linkedin_url : "";
     return `<li class="tr-row${trackerFlash.id === c.id && Date.now() < trackerFlash.until ? " flash" : ""}" data-id="${c.id}">
@@ -135,8 +141,12 @@ function renderTracker() {
     </div>
     <div class="card tr-card">
       <div class="tr-chips" role="group" aria-label="Show">${chip("all", "Everyone")}${chip("action", "Needs action")}${STATUSES.map(s => chip(s, label(s))).join("")}</div>
-      <input id="tr-search" type="search" placeholder="Search name or company" aria-label="Search the tracker" value="${esc(trackerQuery)}"
-        oninput="trackerQuery=this.value; renderTracker()">
+      <div class="tr-find">
+        <label class="tr-by"><span class="sr-only">Search by</span>
+          <select onchange="trackerNameBy=this.value; renderTracker()">${[["any", "Name or company"], ["first", "First name"], ["last", "Last name"]].map(([v, t]) =>
+            `<option value="${v}"${v === trackerNameBy ? " selected" : ""}>${t}</option>`).join("")}</select></label>
+        <input id="tr-search" type="search" placeholder="${trackerNameBy === "first" ? "First name starts with…" : trackerNameBy === "last" ? "Last name starts with…" : "Search name or company"}" aria-label="Search the tracker" value="${esc(trackerQuery)}"
+          oninput="trackerQuery=this.value; renderTracker()"></div>
       <div class="tr-cols" aria-hidden="true"><span></span><span>Person</span><span>Status</span><span>Last update</span><span>Next step</span><span></span></div>
       <ul class="list tr-list">${rows.length ? rows.map(row).join("")
         : `<li class="empty">${all.length ? "No one here. Try another filter." : "No one yet. Add people from Find people to contact."}</li>`}</ul>
@@ -154,7 +164,7 @@ function renderTracker() {
     .tr-chip span { margin-left:4px; font-weight:700; color:var(--muted); }
     .tr-chip.on { background:var(--accent-fill); color:var(--on-accent); border-color:var(--accent-fill); } .tr-chip.on span { color:inherit; }
     .tr-chip.hot:not(.on) span { color:var(--bad); }
-    #tr-search { margin-bottom:var(--s3); }
+    .tr-find { display:flex; gap:var(--s2); margin-bottom:var(--s3); } .tr-find { align-items:stretch; } .tr-find .tr-by { display:flex; align-self:stretch; margin:0; } .tr-by select { margin:0; width:auto; height:auto; -webkit-appearance:none; appearance:none; padding:10px 40px 10px 14px; background:var(--card, #fff) url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%236b6880' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\") no-repeat right 14px center / 12px 8px; cursor:pointer; } #tr-search { margin:0; flex:1; min-width:0; }
     .tr-cols, .tr-row { display:grid; grid-template-columns:36px minmax(0,2fr) 130px 100px minmax(0,1.6fr) 210px; gap:var(--s3); align-items:center; }
     .tr-cols { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; padding:0 var(--s2) var(--s1); }
     .tr-list li.tr-row { display:grid; cursor:default; padding:var(--s2); } .tr-list li.tr-row:hover { transform:none; }
@@ -169,7 +179,7 @@ function renderTracker() {
     .tr-acts { display:flex; gap:var(--s1); justify-content:flex-end; } .tr-acts button, .tr-acts .btn { padding:5px 12px; font-size:13px; white-space:nowrap; }
     #nav-tracker[aria-current="page"] { color:var(--accent); text-decoration:underline; text-underline-offset:4px; }
     .steps-hint .link { font-size:inherit; }
-    @media (max-width:520px) { .top { gap:var(--s1); } .top nav { gap:0; } .top nav > button, .top nav > .btn { padding:6px 7px; font-size:13px; } .brand { font-size:13px; } }
+    @media (max-width:520px) { .tr-find { flex-direction:column; } .tr-by select { width:100%; } #tr-search { flex:none; } .top { gap:var(--s1); } .top nav { gap:0; } .top nav > button, .top nav > .btn { padding:6px 7px; font-size:13px; } .brand { font-size:13px; } }
     @media (max-width:820px) {
       .tr-cols { display:none; }
       .tr-row { grid-template-columns:36px minmax(0,1fr) auto; grid-template-areas:"av who st" "av when when" "av next next" "av acts acts"; row-gap:4px; }
@@ -206,6 +216,11 @@ function renderTracker() {
     check("Tracker: Needs action lists only people with something due", rows.length === 2 && rows.includes(sentOld) && rows.includes(chatted), rows.map(nameOf));
     check("Tracker: filtering by Sent and searching by name work", trackerRows([fresh, sentNew, sentOld], "sent", "", now).length === 2
       && trackerRows([fresh, sentNew], "all", "test new", now).length === 1, null);
+    const ann = newContact({ first_name: "Ann", last_name: "Lee" }), lee = newContact({ first_name: "Lee", last_name: "Park" });
+    check("Tracker: First name and Last name search only match that name",
+      trackerRows([ann, lee], "all", "lee", now, "first").length === 1 && trackerRows([ann, lee], "all", "lee", now, "first")[0] === lee
+      && trackerRows([ann, lee], "all", "lee", now, "last")[0] === ann && trackerRows([ann, lee], "all", "lee", now, "last").length === 1
+      && trackerRows([ann, lee], "all", "lee", now, "any").length === 2, null);
     const prev = $("tests").textContent.replace(/\n\n\d+ of \d+ checks passed$/, "");
     const lines = prev.split("\n").filter(l => /^(PASS|FAIL)/.test(l)).concat(out);
     $("tests").textContent = prev + "\n" + out.join("\n") + `\n\n${lines.filter(l => l.startsWith("PASS")).length} of ${lines.length} checks passed`;
