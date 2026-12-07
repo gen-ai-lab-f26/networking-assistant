@@ -446,6 +446,7 @@
 </div>
 <div id="toast" aria-live="polite"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="factcheck.js?v=2026-12-07w"></script>
 <script>
 /* ============================================================
@@ -632,12 +633,21 @@ const save = () => { store.set(KEY, JSON.stringify(S)); syncSoon(); };
 const WORKER_URL = "https://na-ai.jx2884.workers.dev";
 
 /* ============================================================
-   Sync (optional): a copy saved on our server under a private random code, so the same work
-   opens on any device with the student's link. No account. Off until they turn it on.
+   Sync (optional). Two ways, both off until the student turns them on:
+   - Account (new): sign in with Google. The saved state goes to Supabase, one row per
+     student, guarded by database rules so each student sees only their own row
+     (see supabase/schema.sql). Used whenever SUPABASE_URL and SUPABASE_KEY are set.
+   - Private link (old): a copy on our Cloudflare Worker under a random code. Kept so old
+     links still work; signing in moves that copy into the account once.
    ============================================================ */
-const SYNC_KEY = KEY + "-sync", DIRTY_KEY = KEY + "-dirty";
-let syncTimer = null, syncState = "", syncErr = "";
-const syncCode = () => new URLSearchParams(location.search).has("test") ? "" : store.get(SYNC_KEY) || "";   // never sync the made-up test data
+const SUPABASE_URL = "https://zpkqdqwmzhwgkwjlsrvv.supabase.co";
+const SUPABASE_KEY = "sb_publishable_1we_4XNL4Wy09gnM6m1fkw_IPU3OiC-";   // publishable key: public by design, the database rules guard the data
+const SYNC_KEY = KEY + "-sync", DIRTY_KEY = KEY + "-dirty", ACCOUNT_KEY = KEY + "-account";
+const TESTING = new URLSearchParams(location.search).has("test");   // never sync the made-up test data
+let syncTimer = null, syncState = "", syncErr = "", sb = null, user = null;
+const accountReady = () => !!sb;
+const syncCode = () => TESTING ? "" : store.get(SYNC_KEY) || "";
+const syncOn = () => !!user || !!syncCode();
 const syncLink = code => location.origin + location.pathname + "#sync=" + code;
 const newSyncCode = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join("");
 const codeFrom = text => ((text || "").toLowerCase().match(/[a-f0-9]{32}/) || [""])[0];
@@ -648,45 +658,104 @@ async function syncCall(body) {
   if (!r.ok) throw new Error(d.error || `Sync failed (${r.status}).`);
   return d;
 }
+/* The account's saved copy: null if there isn't one yet. */
+async function accountGet() {
+  const { data, error } = await sb.from("user_data").select("data").eq("user_id", user.id).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ? data.data : null;
+}
+async function accountPut() {
+  const { error } = await sb.from("user_data").upsert({ user_id: user.id, data: S, updated_at: new Date().toISOString() });
+  if (error) throw new Error(error.message);
+}
 function setSync(state) {
   syncState = state;
   const b = $("nav-sync");
-  if (b) b.textContent = !syncCode() ? "Sync" : state === "error" ? "Sync ⚠" : state === "saving" ? "Syncing…" : "Synced ✓";
+  if (b) b.textContent = !syncOn() ? "Sync" : state === "error" ? "Sync ⚠" : state === "saving" ? "Syncing…" : "Synced ✓";
   renderSync();
 }
 function syncSoon() {
-  if (!syncCode()) return;
+  if (!syncOn()) return;
   store.set(DIRTY_KEY, "1"); clearTimeout(syncTimer); setSync("saving");
   syncTimer = setTimeout(syncPush, 1500);
 }
 async function syncPush() {
-  const code = syncCode(); if (!code) return;
+  if (!syncOn()) return;
   clearTimeout(syncTimer);
-  try { await syncCall({ code, data: JSON.stringify(S) }); store.del(DIRTY_KEY); setSync("ok"); }
-  catch (e) { syncErr = e.message; setSync("error"); }
+  try {
+    if (user) await accountPut(); else await syncCall({ code: syncCode(), data: JSON.stringify(S) });
+    store.del(DIRTY_KEY); setSync("ok");
+  } catch (e) { syncErr = e.message; setSync("error"); }
 }
 function useData(d) {
   S = { me: { ...DEFAULT_ME, ...d.me }, contacts: d.contacts || [] };
   if (!S.contacts.some(c => c.id === selected)) selected = null;
   store.set(KEY, JSON.stringify(S)); render();
 }
-/* Load the synced copy. This browser's own unsynced changes win, unless they just opened their link. */
-async function syncPull(fromLink = false) {
-  const code = syncCode(); if (!code) return;
-  if (store.get(DIRTY_KEY) && !fromLink) return syncPush();
+/* Load the synced copy. This browser's own unsynced changes win, unless they just opened their link or signed in. */
+async function syncPull(fresh = false) {
+  if (!syncOn()) return;
+  if (store.get(DIRTY_KEY) && !fresh) return syncPush();
   setSync("saving");
   try {
-    const d = await syncCall({ code });
-    if (!d.data) return syncPush();
-    const remote = JSON.parse(d.data);
+    let remote;
+    if (user) remote = await accountGet();
+    else { const d = await syncCall({ code: syncCode() }); remote = d.data ? JSON.parse(d.data) : null; }
+    if (!remote) return syncPush();
     if (JSON.stringify(remote) !== JSON.stringify(S)) {
-      if (fromLink && S.contacts.length && !confirm(`Replace what's in this browser (${S.contacts.length} contacts) with your synced work (${(remote.contacts || []).length} contacts)?`)) {
+      if (fresh && S.contacts.length && !confirm(`Replace what's in this browser (${S.contacts.length} contacts) with your synced work (${(remote.contacts || []).length} contacts)?`)) {
+        if (user) { await sb.auth.signOut(); return; }
         store.del(SYNC_KEY); return setSync("");
       }
       useData(remote);
     }
     store.del(DIRTY_KEY); setSync("ok");
   } catch (e) { syncErr = e.message; setSync("error"); }
+}
+/* First sign-in in this browser: bring in the old private-link copy, then use the account. */
+async function startAccount() {
+  setSync("saving");
+  const first = store.get(ACCOUNT_KEY) !== user.id;
+  if (first && syncCode()) {
+    try {
+      const d = await syncCall({ code: syncCode() });
+      if (d.data && !store.get(DIRTY_KEY)) useData(JSON.parse(d.data));
+    } catch {}
+  }
+  let remote = null;
+  try { remote = await accountGet(); } catch (e) { syncErr = e.message; return setSync("error"); }
+  if (!remote) {   // a new account: save what's here (including the old link's copy)
+    store.set(ACCOUNT_KEY, user.id); store.del(SYNC_KEY);
+    return syncPush().then(() => { if (first) celebrate("Signed in. Your work is saved to your account."); });
+  }
+  if (first) {
+    await syncPull(true);
+    if (!user) return;   // they chose to keep this browser's work, so we signed out
+    store.set(ACCOUNT_KEY, user.id); store.del(SYNC_KEY);
+    if (syncState === "ok") celebrate("Signed in. Your saved work is here.");
+  } else syncPull();
+}
+async function signInGoogle() {
+  setSync("saving");
+  const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } });
+  if (error) { syncErr = error.message; setSync("error"); }
+}
+async function signOut(clear = false) {
+  if (!confirm(clear ? "Sign out and delete your work from this browser? It stays in your account." : "Sign out? Your work stays in this browser and in your account.")) return;
+  if (store.get(DIRTY_KEY)) await syncPush();
+  await sb.auth.signOut();
+  store.del(ACCOUNT_KEY); store.del(DIRTY_KEY);
+  if (clear) { S = { me: { ...DEFAULT_ME }, contacts: [] }; selected = null; store.set(KEY, JSON.stringify(S)); render(); }
+}
+/* Remove the account's saved copy from our database, then sign out. This browser keeps its copy. */
+async function deleteAccountCopy() {
+  if (!confirm("Delete your saved copy from our server? This signs you out. Your work stays in this browser until you clear it.")) return;
+  clearTimeout(syncTimer);
+  const { error } = await sb.from("user_data").delete().eq("user_id", user.id);
+  if (error) { syncErr = error.message; return setSync("error"); }
+  store.del(DIRTY_KEY); store.del(ACCOUNT_KEY);
+  await sb.auth.signOut();
+  celebrate("Your saved copy is deleted.");
 }
 async function syncTurnOn() { store.set(SYNC_KEY, newSyncCode()); setSync("saving"); await syncPush(); }
 async function syncUseCode() {
@@ -702,12 +771,29 @@ async function copySyncLink() {
   try { await navigator.clipboard.writeText(syncLink(syncCode())); $("sync-msg").textContent = "Link copied. Open it on your other device."; }
   catch { $("sync-link").select(); $("sync-msg").textContent = "Select the link and copy it."; }
 }
+function syncStatus() {
+  return syncState === "error" ? `<b style="color:var(--bad)">Not synced: ${esc(syncErr)}</b> Your work is still saved in this browser. We'll try again on your next change.`
+    : syncState === "saving" ? "Saving…" : "";
+}
 function renderSync() {
   const box = $("sync-box"); if (!box) return;
+  if (accountReady()) {
+    box.innerHTML = user ? `
+      <p class="muted">${syncStatus() || "Every change is saved to your account."}</p>
+      <p>Signed in as <b>${esc(user.email || "you")}</b>. On another device, open this app and sign in with the same Google account.</p>
+      <p class="row"><button onclick="syncPull()">Sync now</button> <button class="ghost" onclick="signOut()">Sign out</button> <button class="ghost" onclick="signOut(true)">Sign out and clear this browser</button> <span id="sync-msg" class="msg"></span></p>
+      <p class="muted" style="font-size:13px"><button class="ghost" onclick="deleteAccountCopy()">Delete my saved copy</button> · <a href="../privacy/" target="_blank" rel="noopener">Privacy</a></p>`
+    : `
+      <p class="muted">${syncCode() ? "You're syncing with a private link. Sign in to move your work into your own account; the link keeps working until you do."
+        : "Right now your work is saved only in this browser. Sign in to save it to your account and open it on any device."}</p>
+      ${syncState === "error" ? `<p class="muted">${syncStatus()}</p>` : ""}
+      <p class="row"><button class="primary" onclick="signInGoogle()">Continue with Google</button> <span id="sync-msg" class="msg"></span></p>
+      <p class="muted" style="font-size:13px">We only get your name, email and profile picture from Google. Only you can see your saved work. <a href="../privacy/" target="_blank" rel="noopener">Privacy</a></p>`;
+    return;
+  }
   const code = syncCode();
   box.innerHTML = code ? `
-    <p class="muted">${syncState === "error" ? `<b style="color:var(--bad)">Not synced: ${esc(syncErr)}</b> Your work is still saved in this browser. We'll try again on your next change.`
-      : syncState === "saving" ? "Saving…" : "Sync is on. Every change is saved to your private copy."}</p>
+    <p class="muted">${syncStatus() || "Sync is on. Every change is saved to your private copy."}</p>
     <label for="sync-link">Your private link. Open it on your phone or another computer.</label>
     <div class="to-row"><input id="sync-link" readonly value="${esc(syncLink(code))}" onclick="this.select()"><button onclick="copySyncLink()">Copy link</button></div>
     <p class="muted" style="font-size:13px">Anyone with this link can see and change your contacts and notes, so keep it to yourself. Bookmark it or save it in your notes.</p>
@@ -1437,11 +1523,22 @@ function openSyncLink() {
   return true;
 }
 (function startSync() {
-  if (!openSyncLink() && syncCode()) syncPull();
+  if (!TESTING && SUPABASE_URL && SUPABASE_KEY && window.supabase) {
+    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: "pkce", persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+    sb.auth.onAuthStateChange((event, session) => {
+      const u = session?.user || null;
+      if (event === "INITIAL_SESSION" && !u) { setTimeout(() => { if (syncCode()) syncPull(); }, 0); return; }
+      if ((u && u.id) === (user && user.id)) return;
+      user = u;
+      // Run outside the auth callback: Supabase asks not to await its own calls in here.
+      setTimeout(() => user ? startAccount() : setSync(""), 0);
+    });
+  }
+  if (!openSyncLink() && syncCode() && !sb) syncPull();
   setSync(syncState);
   addEventListener("hashchange", openSyncLink);
   addEventListener("visibilitychange", () => {
-    if (!syncCode()) return;
+    if (!syncOn()) return;
     if (document.visibilityState === "hidden" && store.get(DIRTY_KEY)) syncPush();
     else if (document.visibilityState === "visible") syncPull();
   });
