@@ -13,6 +13,8 @@ const TEAM = [
 const FEEDBACK_FORM = "https://docs.google.com/forms/d/e/1FAIpQLSf7RS0k0zNfYkhpFUbJ8p295A5NcVtPCkYu41x_JOguGBvEEQ/formResponse";
 const FEEDBACK_FIELD = "entry.1774730429";
 
+// Opens a new Gmail message to this address in a new tab.
+const gmailTo = email => `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}&su=${encodeURIComponent("About Networking Assistant")}`;
 function teamInitials(name) {
   return name.replace(/\[.*?\]/g, "").trim().split(/\s+/).filter(Boolean).map(w => w[0]).join("").slice(0, 2).toUpperCase() || "?";
 }
@@ -70,7 +72,7 @@ async function copyFeedback() {
     @media (max-width:420px) { .top nav > button, .top nav > a { padding-left:4px; padding-right:4px; } }`;
   document.head.appendChild(css);
 
-  const link = (href, text, label) => href ? `<a class="li-link" href="${esc(href)}" ${href.startsWith("mailto:") ? "" : 'target="_blank" rel="noopener"'} aria-label="${esc(label)}">${text}</a>` : `<span class="todo">[${text.replace(/ ↗$/, "")} link]</span>`;
+  const link = (href, text, label) => href ? `<a class="li-link" href="${esc(href)}" target="_blank" rel="noopener" aria-label="${esc(label)}">${text}</a>` : `<span class="todo">[${text.replace(/ ↗$/, "")} link]</span>`;
   const sheet = document.createElement("div");
   sheet.className = "sheet"; sheet.id = "fb-sheet"; sheet.hidden = true;
   sheet.onclick = e => { if (e.target === sheet) closeFeedback(); };
@@ -91,7 +93,7 @@ async function copyFeedback() {
       <ul class="fb-team">${TEAM.map(t => `
         <li class="fb-person"><span class="avatar">${esc(teamInitials(t.name))}</span>
           <div class="fb-who"><b>${esc(t.name)}</b>
-            <div class="fb-links">${link(t.linkedin, "LinkedIn ↗", `${t.name} on LinkedIn`)}${link(t.email ? "mailto:" + t.email : "", "Email", `Email ${t.name}`)}</div></div></li>`).join("")}
+            <div class="fb-links">${link(t.linkedin, "LinkedIn ↗", `${t.name} on LinkedIn`)}${link(t.email ? gmailTo(t.email) : "", "Email ↗", `Email ${t.name} in Gmail`)}</div></div></li>`).join("")}
       </ul>
     </div>`;
   document.body.appendChild(sheet);
