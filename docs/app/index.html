@@ -168,7 +168,8 @@
   .d-head { display:flex; gap:var(--s3); align-items:center; }
   .d-head h2 { margin:0; font-size:24px; }
   .li-link { font-size:13px; font-weight:600; }
-  .cal-links { display:flex; flex-wrap:wrap; gap:4px var(--s3); margin-top:4px; } .cal-links a { white-space:nowrap; }
+  .due-line { display:flex; flex-wrap:wrap; align-items:center; gap:4px var(--s2); } .due-line .li-sub { flex:none; }
+  .cal-links { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px var(--s2); margin-top:4px; font-size:13px; color:var(--muted); } .cal-links a { white-space:nowrap; } .cal-pair { display:inline-flex; gap:var(--s2); white-space:nowrap; }
   .d-del { margin-left:auto; align-self:flex-start; font-size:13px; padding:6px 12px; color:var(--bad); }
   .row-del { flex:none; padding:2px 8px; font-size:12px; line-height:1.4; color:var(--muted, #888); border-color:transparent; }
   .row-del:hover { color:var(--bad); }
@@ -438,7 +439,7 @@
 </div>
 <div id="toast" aria-live="polite"></div>
 
-<script src="factcheck.js?v=2026-12-07o"></script>
+<script src="factcheck.js?v=2026-12-07p"></script>
 <script>
 /* ============================================================
    Contacts, LinkedIn CSV import, ranking and reminders.
@@ -916,9 +917,9 @@ function render() {
   $("due-count").textContent = due.length ? `${due.length} due` : "";
   $("reminders").innerHTML = due.length ? due.map(({ c, r }) =>
     `<li onclick="pick('${c.id}')"><span class="avatar">${esc(initials(c))}</span><span class="li-main"><b>${esc(nameOf(c))}</b>
-     <span class="li-sub">Send a ${r.kind}</span>
-     <span class="cal-links" onclick="event.stopPropagation()"><a class="li-link" href="${esc(calGoogle(c, r))}" target="_blank" rel="noopener">Add to Google Calendar ↗</a>
-       <a class="li-link" href="#" onclick="calFile('${c.id}', '${r.kind}');return false" title="Downloads a calendar file">Apple / Outlook ↓</a></span></span><span class="tag ${r.overdue ? "due" : ""}">${r.overdue ? "overdue" : "by " + when(r.due)}</span></li>`).join("")
+     <span class="due-line"><span class="li-sub">Send a ${r.kind}</span><span class="tag ${r.overdue ? "due" : ""}">${r.overdue ? "overdue" : "by " + when(r.due)}</span></span>
+     <span class="cal-links" onclick="event.stopPropagation()"><span>Add to calendar:</span><span class="cal-pair"><a class="li-link" href="${esc(calGoogle(c, r))}" target="_blank" rel="noopener">Google ↗</a>
+       <a class="li-link" href="#" onclick="calFile('${c.id}', '${r.kind}');return false" title="Downloads a calendar file">Apple / Outlook ↓</a></span></span></span></li>`).join("")
     : `<li class="empty">All caught up. Nothing due.</li>`;
 
   const ranked = rank(S.contacts, me).slice(0, 5);
@@ -1439,11 +1440,11 @@ if ("IntersectionObserver" in window) {
   document.querySelectorAll(".reveal").forEach((el, i) => { el.style.transitionDelay = i * 80 + "ms"; io.observe(el); });
 } else document.querySelectorAll(".reveal").forEach(el => el.classList.add("in"));
 </script>
-<script src="onboarding.js?v=2026-12-07o"></script>
-<script src="suggest.js?v=2026-12-07o"></script>
-<script src="ai.js?v=2026-12-07o"></script>
-<script src="tracker.js?v=2026-12-07o"></script>
-<script src="thermo.js?v=2026-12-07o"></script>
+<script src="onboarding.js?v=2026-12-07p"></script>
+<script src="suggest.js?v=2026-12-07p"></script>
+<script src="ai.js?v=2026-12-07p"></script>
+<script src="tracker.js?v=2026-12-07p"></script>
+<script src="thermo.js?v=2026-12-07p"></script>
 <script>
 /* The Bobcat guides the setup: waves hello, then cheers you on. */
 const _obRender = obRender;
