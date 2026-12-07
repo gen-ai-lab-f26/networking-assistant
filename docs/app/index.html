@@ -435,7 +435,7 @@
 </div>
 <div id="toast" aria-live="polite"></div>
 
-<script src="factcheck.js?v=2026-12-06w"></script>
+<script src="factcheck.js?v=2026-12-06z"></script>
 <script>
 /* ============================================================
    Contacts, LinkedIn CSV import, ranking and reminders.
@@ -997,7 +997,7 @@ function renderDetail() {
       <div><h2>${esc(nameOf(c))}</h2><div class="muted">${esc(c.position)}${c.company ? " · " + esc(c.company) : ""}${c.email ? " · " + esc(c.email) : ""}</div>
       <a class="li-link" href="${esc(liHref(c)[0])}" target="_blank" rel="noopener">${liHref(c)[1]} ↗</a></div>
       <button class="ghost d-del" onclick="deleteContact()" aria-label="Delete ${esc(nameOf(c))}">Delete</button></div>
-    <p class="status-line">Status: <span class="tag st-${c.status}">${label(c.status)}</span> <button class="link" onclick="openTracker()">Change it in the Tracker →</button></p>
+    <p class="status-line">Status: <span class="tag st-${c.status}">${label(c.status)}</span> <button class="link" onclick="openTracker('${c.id}')">Change it in the Tracker →</button></p>
     ${reminders(c).some(r => r.kind === "follow-up") ? `<p class="row"><button class="primary" onclick="markFollowedUp()">I followed up</button></p>` : ""}
     <div class="tabs" role="tablist">${tab("draft", "Draft")}${tab("profile", "Profile")}${tab("notes", `Notes${c.notes?.length ? " · " + c.notes.length : ""}`)}</div>
 
@@ -1378,10 +1378,10 @@ if ("IntersectionObserver" in window) {
   document.querySelectorAll(".reveal").forEach((el, i) => { el.style.transitionDelay = i * 80 + "ms"; io.observe(el); });
 } else document.querySelectorAll(".reveal").forEach(el => el.classList.add("in"));
 </script>
-<script src="onboarding.js?v=2026-12-06w"></script>
-<script src="suggest.js?v=2026-12-06w"></script>
-<script src="ai.js?v=2026-12-06w"></script>
-<script src="tracker.js?v=2026-12-06w"></script>
+<script src="onboarding.js?v=2026-12-06z"></script>
+<script src="suggest.js?v=2026-12-06z"></script>
+<script src="ai.js?v=2026-12-06z"></script>
+<script src="tracker.js?v=2026-12-06z"></script>
 <script>
 /* The Bobcat guides the setup: waves hello, then cheers you on. */
 const _obRender = obRender;
