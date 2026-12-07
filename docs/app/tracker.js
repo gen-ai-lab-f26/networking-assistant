@@ -100,7 +100,7 @@ function renderTracker() {
       <span class="tr-when" title="Last update">${esc(ago(lastActivity(c), now))}</span>
       <span class="tr-next ${n.tone}">${esc(n.text)}</span>
       <span class="tr-acts">${n.tone === "due" && c.status === "sent" ? `<button onclick="trackerFollowedUp('${c.id}')">I followed up</button>` : ""}
-        <button class="primary" onclick="closeTracker('${c.id}')">Open</button>${li ? `<a class="btn ghost" href="${esc(li)}" target="_blank" rel="noopener" aria-label="${esc(nameOf(c))} on LinkedIn">in ↗</a>` : ""}</span>
+        <button class="primary" onclick="closeTracker('${c.id}')">Open</button>${li ? `<a class="btn ghost" href="${esc(li)}" target="_blank" rel="noopener" aria-label="${esc(nameOf(c))} on LinkedIn">in ↗</a>` : `<span class="btn ghost tr-ph" aria-hidden="true">in ↗</span>`}</span>
     </li>`;
   };
   const focused = document.activeElement && document.activeElement.id === "tr-search";
@@ -140,6 +140,7 @@ function renderTracker() {
     .tr-status select.st-chat_scheduled, .tr-status select.st-chatted, .tr-status select.st-thanked { background:var(--okbg); color:var(--ok); }
     .tr-when { font-size:13px; color:var(--muted); }
     .tr-next { font-size:14px; } .tr-next.due { color:var(--bad); font-weight:600; } .tr-next.soon { color:var(--ink); font-weight:600; } .tr-next.done { color:var(--ok); }
+    .tr-ph { visibility:hidden; }
     .tr-acts { display:flex; gap:var(--s1); justify-content:flex-end; } .tr-acts button, .tr-acts .btn { padding:5px 12px; font-size:13px; white-space:nowrap; }
     #nav-tracker[aria-current="page"] { color:var(--accent); text-decoration:underline; text-underline-offset:4px; }
     .steps-hint .link { font-size:inherit; }
@@ -149,6 +150,7 @@ function renderTracker() {
       .tr-row { grid-template-columns:36px minmax(0,1fr) auto; grid-template-areas:"av who st" "av when when" "av next next" "av acts acts"; row-gap:4px; }
       .tr-row > .avatar { grid-area:av; align-self:start; } .tr-who { grid-area:who; } .tr-status { grid-area:st; }
       .tr-when { grid-area:when; } .tr-next { grid-area:next; } .tr-acts { grid-area:acts; justify-content:flex-start; margin-top:4px; }
+      .tr-ph { display:none; }
     }`;
   document.head.appendChild(css);
 
