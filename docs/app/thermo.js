@@ -222,6 +222,18 @@ function heatTick() {
       background:conic-gradient(from var(--fire-ang), #ffe3a3, #f0a850 12%, #b5531a 24%, transparent 32%, #f0a850 46%, #fff1c9 52%, #c96a1f 64%, transparent 74%, #f0a850 86%, #ffe3a3);
       -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude;
       filter:drop-shadow(0 0 4px #f0a850) drop-shadow(0 0 10px rgba(201,106,31,.7)); opacity:var(--heat, 0); animation:fire-spin 6s linear infinite, fire-flicker 1.3s ease-in-out infinite alternate; }
+    /* The contact panel scrolls on its own on wide screens, and a ring drawn inside it would scroll
+       away with the text. There the ring is painted as the panel's border instead, which stays put. */
+    html:not([data-heat-lvl="0"]) #detail::before { display:none; }
+    html:not([data-heat-lvl="0"]) #detail { --fc:calc(var(--heat, 0) * 100%); border:3px solid transparent;
+      padding:calc(var(--s4) - 1.5px) calc(var(--s5) - 1.5px);
+      background:linear-gradient(var(--card), var(--card)) padding-box,
+        conic-gradient(from var(--fire-ang), color-mix(in srgb, #ffe3a3 var(--fc), var(--frame)), color-mix(in srgb, #f0a850 var(--fc), var(--frame)) 12%,
+          color-mix(in srgb, #b5531a var(--fc), var(--frame)) 24%, var(--frame) 32%, color-mix(in srgb, #f0a850 var(--fc), var(--frame)) 46%,
+          color-mix(in srgb, #fff1c9 var(--fc), var(--frame)) 52%, color-mix(in srgb, #c96a1f var(--fc), var(--frame)) 64%, var(--frame) 74%,
+          color-mix(in srgb, #f0a850 var(--fc), var(--frame)) 86%, color-mix(in srgb, #ffe3a3 var(--fc), var(--frame))) border-box;
+      animation:fire-spin 6s linear infinite; }
+    html[data-heat="warm"] #detail { animation:fire-spin 6s linear infinite, fire-glow 2.4s ease-in-out infinite alternate; }
     @keyframes fire-flicker { 0% { opacity:calc(var(--heat, 0) * .75); } 40% { opacity:var(--heat, 0); } 70% { opacity:calc(var(--heat, 0) * .85); } 100% { opacity:var(--heat, 0); } }
     html[data-heat="warm"] .card { border-color:#e8a33d;
       box-shadow:0 0 0 1px rgba(255,214,140,.35), 0 0 calc(14px + var(--heat-lvl, 1) * 6px) rgba(240,140,40,.42), inset 0 0 14px rgba(255,190,90,.14);
