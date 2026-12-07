@@ -46,7 +46,6 @@ The AI only drafts. The student reviews and edits every draft, and fixes or remo
 
 ## 8. Not building (yet)
 
-- Automatic Gmail and Google Calendar logging. For now the app opens the draft in Gmail, Outlook or Mail, the student sends it and clicks "Mark as sent", and logs chats in the tracker; our own reminders replace the calendar.
 - Sending emails automatically
 - Turning coffee chat notes into suggested field values and a thank-you draft
 - Drafting LinkedIn messages (emails only for now)
