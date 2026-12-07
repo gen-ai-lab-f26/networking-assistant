@@ -367,7 +367,7 @@
         </div>
         <div class="card" id="who-card">
           <div class="card-head"><h2>Who to contact next</h2></div>
-          <p class="muted" style="margin:0 0 var(--s2)">NYU alum +3 · same club +2 · target role +2 · has email +1</p>
+          <details class="muted" style="margin:0 0 var(--s2)"><summary style="cursor:pointer">We picked the people who fit you best. What does the % mean?</summary><p id="match-help" style="margin:var(--s1) 0 0"></p></details>
           <ul class="list" id="ranked"></ul>
         </div>
         <div class="card">
@@ -435,7 +435,7 @@
 </div>
 <div id="toast" aria-live="polite"></div>
 
-<script src="factcheck.js?v=2026-12-06m"></script>
+<script src="factcheck.js?v=2026-12-06n"></script>
 <script>
 /* ============================================================
    Contacts, LinkedIn CSV import, ranking and reminders.
@@ -505,22 +505,45 @@ function mergeImported(existing, imported) {
   return [existing.concat(added), added.length];
 }
 
-const NYU_WORDS = ["nyu", "new york university", "stern"];
-const POINTS = { nyu: [3, "NYU / Stern alum"], club: [2, "Same club"], role: [2, "Works in your target role"], email: [1, "Has an email address"] };
+/* Match %: how well a person fits this student, from what we know about them.
+   Each rule adds points; a perfect fit adds up to 100. Missing info just scores 0 for that rule. */
+const POINTS = {
+  stern: [30, "NYU Stern alum"], nyu: [22, "NYU alum"],
+  role: [25, "Works in your target role"], field: [12, "Same field as your goal"],
+  club: [15, "Same club"], place: [10, "Works where you want to"],
+  email: [10, "Has an email"], first: [10, "Already connected"], second: [5, "Friend of a friend"],
+  junior: [10, "Early career, more likely to reply"], mid: [5, "Mid-level"], senior: [2, "Very senior, harder to reach"],
+};
+const SENIOR = /\b(managing director|md|partner|chief|ceo|cfo|coo|cto|founder|co-founder|president|head of|svp|evp)\b/;
+const MID = /\b(vice president|vp|director|manager|principal|lead|senior)\b/;
+const JUNIOR = /\b(intern|analyst|associate|junior|jr|coordinator|assistant|student|candidate|fellow)\b/;
+const hasWord = (text, list) => (list || []).map(s => String(s).trim().toLowerCase()).filter(Boolean).find(s => text.includes(s));
 function score(c, me) {
   const text = [c.company, c.position, c.profile_text, ...Object.values(c.custom || {}).map(String)].join(" ").toLowerCase();
   const reasons = [];
-  if (NYU_WORDS.some(w => text.includes(w))) reasons.push("nyu");
-  const clubs = (me.clubs || []).map(s => s.trim().toLowerCase()).filter(Boolean);
-  if (clubs.some(s => text.includes(s))) reasons.push("club");
-  const roles = (me.target_roles || []).map(s => s.trim().toLowerCase()).filter(Boolean);
-  if (roles.some(s => text.includes(s))) reasons.push("role");
+  if (text.includes("stern")) reasons.push("stern");
+  else if (/\bnyu\b|new york university/.test(text)) reasons.push("nyu");
+  const role = hasWord(text, me.target_roles);
+  if (role) reasons.push("role");
+  else if (typeof FIELDS !== "undefined" && typeof fieldOf === "function") {
+    const theirs = fieldOf(c), wanted = (me.target_roles || []).map(r => (FIELDS.find(([, re]) => re.test(r.toLowerCase())) || [])[0]);
+    if (theirs && wanted.includes(theirs)) reasons.push("field");
+  }
+  if (hasWord(text, me.clubs)) reasons.push("club");
+  if (hasWord(text, me.locations)) reasons.push("place");
   if (c.email) reasons.push("email");
-  return [reasons.reduce((n, r) => n + POINTS[r][0], 0), reasons.map(r => POINTS[r][1])];
+  else if (c.degree === "1st") reasons.push("first");
+  else if (c.degree === "2nd") reasons.push("second");
+  const title = (c.position || (c.profile_text || "").split("\n")[0] || "").toLowerCase();
+  const level = SENIOR.test(title) ? "senior" : MID.test(title) ? "mid" : JUNIOR.test(title) ? "junior" : "";
+  if (level) reasons.push(level);
+  return [Math.min(100, reasons.reduce((n, r) => n + POINTS[r][0], 0)), reasons.map(r => POINTS[r][1]), reasons];
 }
+const MATCH_HELP = "Match % = how well they fit you: NYU Stern alum 30 (other NYU 22) · your target role 25 (same field 12) · your club 15 · "
+  + "a city you picked 10 · easy to reach 10 (has email or already connected; friend of a friend 5) · early career 10 (mid-level 5, very senior 2).";
 function rank(contacts, me) {
   return contacts.map((c, i) => ({ c, i })).filter(({ c }) => c.status === "new" && !c.skipped && !c.saved)
-    .map(({ c, i }) => { const [points, reasons] = score(c, me); return { id: c.id, points, reasons, i }; })
+    .map(({ c, i }) => { const [points, reasons, keys] = score(c, me); return { id: c.id, points, reasons, keys, i }; })
     .sort((a, b) => b.points - a.points || a.i - b.i);
 }
 function reminders(c, now = new Date()) {
@@ -870,7 +893,7 @@ function render() {
   $("ranked").innerHTML = ranked.length ? ranked.map(r => { const c = byId[r.id]; return `
     <li class="${c.id === selected ? "sel" : ""}" onclick="pick('${c.id}')"><span class="avatar">${esc(initials(c))}</span>
     <span class="li-main"><b>${esc(nameOf(c))}</b><span class="li-sub">${esc(c.position)}${c.company ? " · " + esc(c.company) : ""}</span>
-    ${r.reasons.map(x => `<span class="tag">${esc(x)}</span>`).join("")}</span><span class="pts" title="${r.points} points">${r.points}</span></li>`; }).join("")
+    ${r.reasons.map(x => `<span class="tag">${esc(x)}</span>`).join("")}</span><span class="pts" title="${r.points}% match">${r.points}%</span></li>`; }).join("")
     : `<li class="empty">No one new to contact. Add or import people.</li>`;
   $("qa-draft").disabled = !ranked.length;
 
@@ -946,7 +969,7 @@ function renderEveryone() {
 /* Common ground: talking points from rules, not AI, so they're always true. */
 function commonGround(c) {
   const [, reasons] = score(c, S.me), out = [];
-  if (reasons.includes(POINTS.nyu[1])) out.push(["🎓", "Fellow NYU. Mention Stern early."]);
+  if (reasons.includes(POINTS.nyu[1]) || reasons.includes(POINTS.stern[1])) out.push(["🎓", "Fellow NYU. Mention Stern early."]);
   if (reasons.includes(POINTS.club[1])) out.push(["🤝", "Same club. Name it in your first line."]);
   if (reasons.includes(POINTS.role[1])) out.push(["💼", `They work in ${esc(c.position || "your target role")}. Ask how they got there.`]);
   for (const [k, v] of Object.entries(c.custom || {})) if (v && /hobby|interest/i.test(k)) out.push(["✨", `Ask about ${esc(v)}.`]);
@@ -1264,7 +1287,7 @@ function runChecks() {
   check("Re-importing the same CSV adds nobody", added === 0 && merged.length === 3, added);
   imported[0].profile_text = PROFILE;
   const order = rank(imported, { clubs: ["Stern Finance Society"], target_roles: ["investment banking"] });
-  check("Ranking puts the NYU alum in the same club and target role first", order[0].id === imported[0].id && order[0].points === 7, order[0]);
+  check("Ranking puts the NYU alum in the same club and target role first", order[0].id === imported[0].id && order[0].points === 80, order[0]);
   const now = new Date("2026-12-04T12:00:00");
   let c = newContact({ first_name: "Sam" }); setStatus(c, "chatted", new Date(now - 30 * HOUR).toISOString());
   let rem = reminders(c, now); check("A chat 30 hours ago shows an overdue thank-you", rem[0]?.kind === "thank-you" && rem[0].overdue, rem);
@@ -1357,9 +1380,9 @@ if ("IntersectionObserver" in window) {
   document.querySelectorAll(".reveal").forEach((el, i) => { el.style.transitionDelay = i * 80 + "ms"; io.observe(el); });
 } else document.querySelectorAll(".reveal").forEach(el => el.classList.add("in"));
 </script>
-<script src="onboarding.js?v=2026-12-06m"></script>
-<script src="suggest.js?v=2026-12-06m"></script>
-<script src="ai.js?v=2026-12-06m"></script>
+<script src="onboarding.js?v=2026-12-06n"></script>
+<script src="suggest.js?v=2026-12-06n"></script>
+<script src="ai.js?v=2026-12-06n"></script>
 <script>
 /* The Bobcat guides the setup: waves hello, then cheers you on. */
 const _obRender = obRender;
