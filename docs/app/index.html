@@ -54,6 +54,18 @@
   .top nav { display:flex; gap:var(--s1); align-items:center; }
   @media (max-width:520px) { .top .hide-sm { display:none; } }
 
+  /* Pick which copy to keep */
+  dialog.pick { max-width:min(460px, calc(100vw - 32px)); border:1px solid var(--line); border-radius:var(--r); padding:var(--s5);
+                background:var(--card); color:var(--ink); box-shadow:var(--shadow-lift); }
+  dialog.pick::backdrop { background:rgba(18,10,26,.55); }
+  dialog.pick h2 { margin-bottom:var(--s2); }
+  .pick-opts { display:grid; gap:var(--s2); margin:var(--s4) 0 var(--s3); }
+  .pick-opt { display:block; width:100%; text-align:left; border-radius:var(--r-sm); padding:var(--s3) var(--s4); }
+  .pick-opt b { display:block; font-size:16px; } .pick-opt span { display:block; font-weight:400; color:var(--muted); font-size:14px; margin-top:2px; }
+  .pick-opt:hover:not(:disabled) { background:var(--accent-soft); }
+  .pick-foot { display:flex; flex-wrap:wrap; justify-content:space-between; gap:var(--s2); margin:0; }
+  .pick-foot button { font-size:13px; padding:6px 10px; }
+
   /* Account menu (top right) */
   .acct { position:relative; }
   .acct-btn { padding:4px 10px 4px 4px; gap:8px; }
@@ -677,7 +689,7 @@ const SUPABASE_URL = "https://zpkqdqwmzhwgkwjlsrvv.supabase.co";
 const SUPABASE_KEY = "sb_publishable_1we_4XNL4Wy09gnM6m1fkw_IPU3OiC-";   // publishable key: public by design, the database rules guard the data
 const SYNC_KEY = KEY + "-sync", DIRTY_KEY = KEY + "-dirty", ACCOUNT_KEY = KEY + "-account";
 const TESTING = new URLSearchParams(location.search).has("test");   // never sync the made-up test data
-let syncTimer = null, syncState = "", syncErr = "", sb = null, user = null;
+let syncTimer = null, syncState = "", syncErr = "", sb = null, user = null, remoteAt = "";
 const accountReady = () => !!sb;
 const syncCode = () => TESTING ? "" : store.get(SYNC_KEY) || "";
 const syncOn = () => !!user || !!syncCode();
@@ -693,8 +705,9 @@ async function syncCall(body) {
 }
 /* The account's saved copy: null if there isn't one yet. */
 async function accountGet() {
-  const { data, error } = await sb.from("user_data").select("data").eq("user_id", user.id).maybeSingle();
+  const { data, error } = await sb.from("user_data").select("data, updated_at").eq("user_id", user.id).maybeSingle();
   if (error) throw new Error(error.message);
+  remoteAt = data?.updated_at || "";
   return data ? data.data : null;
 }
 async function accountPut() {
@@ -735,7 +748,9 @@ async function syncPull(fresh = false) {
     else { const d = await syncCall({ code: syncCode() }); remote = d.data ? JSON.parse(d.data) : null; }
     if (!remote) return syncPush();
     if (JSON.stringify(remote) !== JSON.stringify(S)) {
-      if (fresh && S.contacts.length && !confirm(`Replace what's in this browser (${S.contacts.length} contacts) with your synced work (${(remote.contacts || []).length} contacts)?`)) {
+      const pick = fresh && S.contacts.length ? await chooseCopy(S.contacts.length, (remote.contacts || []).length) : "saved";
+      if (pick === "here") { store.set(DIRTY_KEY, "1"); return syncPush(); }   // this browser's work replaces the saved copy
+      if (!pick) {   // decide later: change nothing
         if (user) { await sb.auth.signOut(); return; }
         store.del(SYNC_KEY); return setSync("");
       }
@@ -764,7 +779,7 @@ async function startAccount() {
     await syncPull(true);
     if (!user) return;   // they chose to keep this browser's work, so we signed out
     store.set(ACCOUNT_KEY, user.id); store.del(SYNC_KEY);
-    if (syncState === "ok") celebrate("Signed in. Your saved work is here.");
+    if (syncState === "ok") celebrate("Signed in. Your work is saved to your account.");
   } else syncPull();
 }
 async function signInGoogle() {
@@ -837,6 +852,35 @@ function renderSync() {
     <label for="sync-code-in">Already synced on another device? Paste your link.</label>
     <div class="to-row"><input id="sync-code-in" placeholder="Your sync link"><button onclick="syncUseCode()">Load my work</button></div>
     <p id="sync-msg" class="msg"></p>`;
+}
+
+/* Two different copies (this browser vs. the account or link): the student picks which one to keep.
+   Resolves "here", "saved", or "" (decide later). */
+function chooseCopy(hereN, savedN) {
+  return new Promise(done => {
+    const where = user ? "Your account" : "Your sync link";
+    const when = remoteAt ? new Date(remoteAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+    const n = k => `${k} contact${k === 1 ? "" : "s"}`;
+    const d = document.createElement("dialog");
+    d.className = "pick"; d.setAttribute("aria-labelledby", "pick-title");
+    d.innerHTML = `
+      <h2 id="pick-title">Which work do you want to keep?</h2>
+      <p class="muted">This browser and ${where.toLowerCase()} have different work saved. Pick one. The other copy is replaced.</p>
+      <div class="pick-opts">
+        <button class="pick-opt" value="here"><b>This browser</b><span>${n(hereN)} · what you see now</span></button>
+        <button class="pick-opt" value="saved"><b>${where}</b><span>${n(savedN)}${when ? " · saved " + esc(when) : ""}</span></button>
+      </div>
+      <p class="pick-foot"><button class="ghost" value="backup">Download this browser's work first</button>
+        <button class="ghost" value="">Decide later${user ? " (signs you out)" : ""}</button></p>`;
+    d.onclick = e => {
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.value === "backup") return exportData();
+      d.close(b.value);
+    };
+    d.addEventListener("cancel", e => e.preventDefault());   // Escape doesn't pick for them
+    d.addEventListener("close", () => { d.remove(); done(d.returnValue); });
+    document.body.appendChild(d); d.showModal();
+  });
 }
 
 /* Account control in the top bar: "Sign in" when signed out; photo, name and a menu when signed in.
