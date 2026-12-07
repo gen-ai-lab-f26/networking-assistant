@@ -500,7 +500,7 @@
 <div id="toast" aria-live="polite"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
-<script src="factcheck.js?v=2026-12-08a"></script>
+<script src="factcheck.js?v=2026-12-08b"></script>
 <script>
 /* ============================================================
    Contacts, LinkedIn CSV import, ranking and reminders.
@@ -693,7 +693,7 @@ function allowWord(w) {
   save(); recheck();
 }
 function unallowWord(w) { S.me.ok_words = (S.me.ok_words || []).filter(x => x !== w); save(); recheck(); }
-const canAllow = (f, w) => !f.kind && !/^\d+$/.test(w);
+const canAllow = (f, w) => !f.kind && !f.likelyName && !/^\d+$/.test(w);
 
 /* ============================================================
    Storage: this browser only (localStorage).
@@ -1607,6 +1607,13 @@ function runChecks() {
   check("Everyday words pass even when capitalized (Fellow, Coffee Chat)", r.ok, r.flags);
   r = factCheck("Subject: Learning About Your Path - With Gratitude\nHi Alex, I'd love to hear about Your path.", PROFILE, BG);
   check("Small words pass even when capitalized (Your, About, With)", r.ok, r.flags);
+  r = factCheck("Subject: Quick 15-Minute Zoom Call?\nHi Alex, I'm recruiting for IB and M&A roles.", PROFILE, BG);
+  check("Minute, Zoom, IB and M&A pass", r.ok, r.flags);
+  r = factCheck("Hi Alex, I saw you work at Evercore. Go Violets!", PROFILE, BG);
+  check("No Allow for a likely firm (at Evercore), Allow still offered for an ordinary word", r.flags.length === 2
+    && r.flags.find(f => f.unsupported.includes("Evercore"))?.likelyName && !r.flags.find(f => f.unsupported.includes("Violets"))?.likelyName, r.flags);
+  r = factCheck("Hi Alex, I loved hearing about Bain Capital.", PROFILE, BG);
+  check("No Allow for a two-word name (Bain Capital)", r.flags.length === 1 && r.flags[0].likelyName, r.flags);
   r = factCheck("Hi Alex, as a Fellow Harvard student, would you have time for a Quick Call?", PROFILE, BG);
   check("A capitalized school is still checked next to everyday words", !r.ok && r.flags.some(f => f.unsupported.includes("Harvard")), r.flags);
   r = factCheck("Hi Alex, go Violets!", PROFILE, BG, [], ["Violets"]);
