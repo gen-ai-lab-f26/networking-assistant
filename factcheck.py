@@ -35,6 +35,23 @@ march april may june july august september october november december
 linkedin email subject re mr ms mrs dr
 """.split())
 
+# Everyday words in networking emails: never names, even capitalized ("Fellow NYU student").
+EVERYDAY = set("""
+admire advice afternoon alum alumna alumni alumnus alums appreciate appreciated aspiring base
+brief call calls career careers chat chats checking cheers classmate coffee connect
+connecting connection conversation curious evening experience experiences fellow fellows field follow following
+future fwd go grateful gratitude greetings guidance happy hear hello hopeful industry insight
+insights inspired inspiring interest interested internship internships intro introducing introduction introductions journey
+learn learning meet meeting meetings minutes month morning network networking next note
+opportunities opportunity out outreach path peer perspective perspectives pleasure position positions potential
+question questions quick reaching recruiting recruitment regards request requests role roles short
+speak story student students summer talk team time today tomorrow touch week
+weeks wishes work working
+us ours mine myself yourself ourselves every both either neither between among around across without within upon onto off down since though although whether might must shall cannot can't don't didn't won't isn't wasn't i'd
+""".split())
+# Small everyday words ("Your", "With") pass anywhere too. Not "Will", which can be a name.
+ALWAYS_OK = ALWAYS_OK | EVERYDAY | (COMMON - {"will"})
+
 CONNECTORS = {"of", "and", "&", "the", "de", "for"}
 PRONOUN_I = {"i", "i'm", "i've", "i'd", "i'll"}
 
