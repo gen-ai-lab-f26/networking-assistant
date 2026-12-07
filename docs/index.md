@@ -61,9 +61,9 @@ Baseline: [doing it by hand, or a plain AI chat]. The full log is in [TEST_LOG.m
 
 ## What it costs
 
-**Per run:** about $0.0002 per email draft (estimated, not yet measured). Drafts use DeepSeek V4.1 Flash through OpenRouter, listed at $0.05 per million input tokens and $0.48 per million output tokens. A typical draft sends about 1,500 tokens (our instructions, the contact's profile and the student's background) and gets back about 300. Our server caps every request, so even the largest possible draft costs at most about $0.0013.
+**Per run:** about $0.00013 per email draft, measured: we generated 10 drafts through our server, which reports OpenRouter's cost for each one ($0.0013 for all 10). Drafts use DeepSeek V4.1 Flash through OpenRouter. Our test drafts used short made-up profiles; a student with a full resume and "about me" sends more text, so expect up to about $0.0003.
 
-**At 50 users:** 50 students × about 80 drafts a month (20 a week) = 4,000 drafts, so about $0.90 a month for the AI, and at most about $5.40 if every draft hit the cap. Hosting is $0 (GitHub Pages, Cloudflare Workers and Supabase free plans). The real limit is Apollo.io: its free plan gives the whole team about 95 lookups a month, so 50 users would need a paid plan.
+**At 50 users:** 50 students × about 80 drafts a month (20 a week) = 4,000 drafts, so about $0.50 a month for the AI, or up to about $1.20 with full setups. Hosting is $0 (GitHub Pages, Cloudflare Workers and Supabase free plans). The real limit is Apollo.io: its free plan gives the whole team about 95 lookups a month, so 50 users would need a paid plan.
 
 ## Our call
 
