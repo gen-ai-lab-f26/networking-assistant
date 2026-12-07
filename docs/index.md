@@ -35,7 +35,7 @@ For NYU students recruiting for internships: keep every networking contact in on
 - **Sync is optional.** If you turn it on, a copy is saved on our server (Cloudflare) under a private random link that only you have, so you can open your work on another device. Anyone with that link can see it, so keep it to yourself. Turn it off any time in Settings.
 - **AI drafts.** When you click Write my email, that contact's profile and your setup go to an AI model (through OpenRouter) to write the draft. Nothing is sent until you click.
 - **Find email and add by link.** These send the person's name, company or LinkedIn link to Apollo to look up their work email, title and past jobs. Only when you click.
-- **Sending.** The app never sends email for you. Send in Gmail, Outlook or Mail opens your own email app with the draft filled in.
+- **Sending.** The app never sends email for you. Open draft in Gmail, Outlook or Mail app opens a new email with the draft filled in, and nothing goes out until you press Send there.
 
 ## Evidence
 
