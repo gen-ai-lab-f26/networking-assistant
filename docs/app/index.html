@@ -168,6 +168,7 @@
   .d-head { display:flex; gap:var(--s3); align-items:center; }
   .d-head h2 { margin:0; font-size:24px; }
   .li-link { font-size:13px; font-weight:600; }
+  .cal-links { display:flex; flex-wrap:wrap; gap:4px var(--s3); margin-top:4px; } .cal-links a { white-space:nowrap; }
   .d-del { margin-left:auto; align-self:flex-start; font-size:13px; padding:6px 12px; color:var(--bad); }
   .row-del { flex:none; padding:2px 8px; font-size:12px; line-height:1.4; color:var(--muted, #888); border-color:transparent; }
   .row-del:hover { color:var(--bad); }
@@ -437,7 +438,7 @@
 </div>
 <div id="toast" aria-live="polite"></div>
 
-<script src="factcheck.js?v=2026-12-07k"></script>
+<script src="factcheck.js?v=2026-12-07n"></script>
 <script>
 /* ============================================================
    Contacts, LinkedIn CSV import, ranking and reminders.
@@ -856,6 +857,33 @@ const STATUS_LABEL = { new: "New", drafted: "Drafted", sent: "Sent", replied: "R
 const label = s => STATUS_LABEL[s] || s.replace("_", " ");
 const list = s => s.split(",").map(x => x.trim()).filter(Boolean);
 const when = d => d.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+/* Add to calendar: a 15-minute event at the due time (or the next hour if it's already overdue),
+   so the student's own calendar reminds them. Google opens a prefilled event; Apple/Outlook get an .ics file. */
+function calEvent(c, r) {
+  const start = new Date(Math.max(r.due.getTime(), Math.ceil(Date.now() / 3600000) * 3600000));
+  return { start, end: new Date(start.getTime() + 15 * 60000),
+    title: r.kind === "thank-you" ? `Send ${nameOf(c)} a thank-you` : `Follow up with ${nameOf(c)}`,
+    details: `${r.kind === "thank-you" ? "Thank them for the chat." : "No reply yet to your email. Send a short follow-up."} Open Networking Assistant: ${location.origin + location.pathname}` };
+}
+const calStamp = d => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+function calGoogle(c, r) {
+  const e = calEvent(c, r), q = encodeURIComponent;
+  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${q(e.title)}&dates=${calStamp(e.start)}/${calStamp(e.end)}&details=${q(e.details)}`;
+}
+function calIcs(c, r) {
+  const e = calEvent(c, r), x = t => t.replace(/[\\;,]/g, m => "\\" + m);
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Networking Assistant//EN", "BEGIN:VEVENT",
+    `UID:${c.id}-${r.kind}@networking-assistant`, `DTSTAMP:${calStamp(new Date())}`, `DTSTART:${calStamp(e.start)}`, `DTEND:${calStamp(e.end)}`,
+    `SUMMARY:${x(e.title)}`, `DESCRIPTION:${x(e.details)}`,
+    "BEGIN:VALARM", "TRIGGER:-PT0M", "ACTION:DISPLAY", `DESCRIPTION:${x(e.title)}`, "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+}
+function calFile(id, kind) {
+  const c = S.contacts.find(x => x.id === id), r = c && reminders(c).find(x => x.kind === kind); if (!r) return;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([calIcs(c, r)], { type: "text/calendar" }));
+  a.download = `${kind}-${(c.first_name || "contact").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.ics`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
 const current = () => S.contacts.find(c => c.id === selected);
 const initials = c => ((c.first_name || "?")[0] + ((c.last_name || "")[0] || "")).toUpperCase();
 const isTest = new URLSearchParams(location.search).has("test");
@@ -888,7 +916,9 @@ function render() {
   $("due-count").textContent = due.length ? `${due.length} due` : "";
   $("reminders").innerHTML = due.length ? due.map(({ c, r }) =>
     `<li onclick="pick('${c.id}')"><span class="avatar">${esc(initials(c))}</span><span class="li-main"><b>${esc(nameOf(c))}</b>
-     <span class="li-sub">Send a ${r.kind}</span></span><span class="tag ${r.overdue ? "due" : ""}">${r.overdue ? "overdue" : "by " + when(r.due)}</span></li>`).join("")
+     <span class="li-sub">Send a ${r.kind}</span>
+     <span class="cal-links" onclick="event.stopPropagation()"><a class="li-link" href="${esc(calGoogle(c, r))}" target="_blank" rel="noopener">Add to Google Calendar ↗</a>
+       <a class="li-link" href="#" onclick="calFile('${c.id}', '${r.kind}');return false" title="Downloads a calendar file">Apple / Outlook ↓</a></span></span><span class="tag ${r.overdue ? "due" : ""}">${r.overdue ? "overdue" : "by " + when(r.due)}</span></li>`).join("")
     : `<li class="empty">All caught up. Nothing due.</li>`;
 
   const ranked = rank(S.contacts, me).slice(0, 5);
@@ -1406,10 +1436,10 @@ if ("IntersectionObserver" in window) {
   document.querySelectorAll(".reveal").forEach((el, i) => { el.style.transitionDelay = i * 80 + "ms"; io.observe(el); });
 } else document.querySelectorAll(".reveal").forEach(el => el.classList.add("in"));
 </script>
-<script src="onboarding.js?v=2026-12-07k"></script>
-<script src="suggest.js?v=2026-12-07k"></script>
-<script src="ai.js?v=2026-12-07k"></script>
-<script src="tracker.js?v=2026-12-07k"></script>
+<script src="onboarding.js?v=2026-12-07n"></script>
+<script src="suggest.js?v=2026-12-07n"></script>
+<script src="ai.js?v=2026-12-07n"></script>
+<script src="tracker.js?v=2026-12-07n"></script>
 <script>
 /* The Bobcat guides the setup: waves hello, then cheers you on. */
 const _obRender = obRender;
