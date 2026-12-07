@@ -99,6 +99,7 @@
   ul.list li.empty { cursor:default; color:var(--muted); } ul.list li.empty:hover { background:none; transform:none; }
   .li-main { flex:1 1 8em; min-width:0; }
   ul.list li { flex-wrap:wrap; row-gap:var(--s1); }
+  .ev-pct { color:var(--accent); font-weight:700; }
   .li-acts { display:flex; align-items:center; gap:var(--s2); margin-left:auto; } .li-acts .tag { margin:0; }
   .li-main > b, .li-sub { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .li-sub { font-size:13px; color:var(--muted); }
   ul.list li > :not(.li-main) { flex:none; } .tag { white-space:nowrap; }
@@ -240,6 +241,11 @@
   /* Toast + confetti */
   #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:40; pointer-events:none; }
   .mark-sent { animation:mark-in 400ms var(--spring); } span.mark-sent { align-self:center; font-size:14px; font-weight:600; }
+  /* Mark sent? stands out: dark, bold, and a soft ring pulses around it until it's clicked. */
+  button.mark-sent { background:var(--ink); color:var(--bg); border-color:var(--ink); font-weight:700;
+    animation:mark-in 400ms var(--spring), mark-pulse 1.6s ease-out 400ms infinite; }
+  button.mark-sent:hover:not(:disabled) { background:var(--ink); filter:brightness(1.25); }
+  @keyframes mark-pulse { 0% { box-shadow:0 0 0 0 color-mix(in srgb, var(--ink) 45%, transparent); } 70%, 100% { box-shadow:0 0 0 12px transparent; } }
   @keyframes mark-in { from { opacity:0; transform:scale(.85); } }
   .toast { display:flex; align-items:center; gap:var(--s2); background:var(--ink); color:var(--bg); padding:8px 18px 8px 8px; border-radius:var(--r-pill);
            font-weight:600; box-shadow:var(--shadow-lift); animation:toast 2600ms var(--ease) forwards; }
@@ -991,11 +997,15 @@ function liHref(c) {
 
 function renderEveryone() {
   const q = ($("filter").value || "").toLowerCase();
-  const people = S.contacts.filter(c => !q || `${fullName(c)} ${c.company} ${c.position}`.toLowerCase().includes(q));
+  // Best match first, so it's easy to pick the next person to email. People not contacted yet come before the rest.
+  const open = c => ["new", "drafted"].includes(c.status) ? 1 : 0;
+  const people = S.contacts.map((c, i) => ({ c, i, pts: score(c, S.me)[0] }))
+    .filter(({ c }) => !q || `${fullName(c)} ${c.company} ${c.position}`.toLowerCase().includes(q))
+    .sort((a, b) => open(b.c) - open(a.c) || b.pts - a.pts || a.i - b.i);
   $("all-count").textContent = S.contacts.length ? String(S.contacts.length) : "";
-  $("everyone").innerHTML = people.map(c =>
+  $("everyone").innerHTML = people.map(({ c, pts }) =>
     `<li class="${c.id === selected ? "sel" : ""}" onclick="pick('${c.id}')"><span class="avatar">${esc(initials(c))}</span>
-     <span class="li-main" title="${esc(nameOf(c))}${c.company ? " · " + esc(c.company) : ""}"><b>${esc(nameOf(c))}</b><span class="li-sub">${esc(c.company)}</span></span><span class="li-acts"><span class="tag st-${c.status}">${label(c.status)}</span>
+     <span class="li-main" title="${esc(nameOf(c))}${c.company ? " · " + esc(c.company) : ""}"><b>${esc(nameOf(c))}</b><span class="li-sub"><span class="ev-pct" title="${pts}% match with you">${pts}% match</span>${c.company ? " · " + esc(c.company) : ""}</span></span><span class="li-acts"><span class="tag st-${c.status}">${label(c.status)}</span>
      <a class="in-link" href="${esc(liHref(c)[0])}" target="_blank" rel="noopener" onclick="event.stopPropagation()" aria-label="${esc(liHref(c)[1])}: ${esc(nameOf(c))}" title="${esc(liHref(c)[1])}">in ↗</a>
      <button class="ghost row-del" onclick="event.stopPropagation();deleteContact('${c.id}')" aria-label="Delete ${esc(nameOf(c))}" title="Delete">✕</button></span></li>`).join("")
     || `<li class="empty">${q ? "No match." : "No contacts yet."}</li>`;
@@ -1443,7 +1453,7 @@ if ("IntersectionObserver" in window) {
   document.querySelectorAll(".reveal").forEach((el, i) => { el.style.transitionDelay = i * 80 + "ms"; io.observe(el); });
 } else document.querySelectorAll(".reveal").forEach(el => el.classList.add("in"));
 </script>
-<script src="onboarding.js?v=2026-12-07x"></script>
+<script src="onboarding.js?v=2026-12-07y"></script>
 <script src="suggest.js?v=2026-12-07w"></script>
 <script src="ai.js?v=2026-12-07w"></script>
 <script src="tracker.js?v=2026-12-07w"></script>
