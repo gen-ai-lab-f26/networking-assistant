@@ -173,7 +173,9 @@
   .row-del:hover { color:var(--bad); }
   .in-link { flex:none; font-size:12px; font-weight:700; padding:2px 8px; border-radius:var(--r-pill); border:1px solid var(--line, #ddd); color:var(--accent); text-decoration:none; }
   .in-link:hover { background:var(--accent-soft); }
-  .steps { display:flex; gap:0; list-style:none; padding:0; margin:var(--s4) 0 var(--s2); overflow-x:auto; scrollbar-width:none; }
+  .steps-hint { font-size:13px; color:var(--muted); margin:var(--s4) 0 0; } .steps-hint b { color:var(--ink); }
+  .send-note { font-size:13px; margin:0; }
+  .steps { display:flex; gap:0; list-style:none; padding:0; margin:var(--s2) 0 var(--s2); overflow-x:auto; scrollbar-width:none; }
   .steps li { flex:1 0 auto; }
   .steps button { width:100%; border-radius:0; border-width:1px 0 1px 1px; font-size:13px; padding:8px 10px; justify-content:center; background:var(--card); color:var(--muted); }
   .steps li:first-child button { border-radius:var(--r-pill) 0 0 var(--r-pill); }
@@ -212,7 +214,7 @@
   @keyframes slide-up { from { transform:translateY(40px); opacity:0; } }
   @keyframes rise { from { transform:translateY(8px); opacity:0; } }
   .enter { animation:rise var(--slow) var(--ease); }
-  #li-card, #detail, #ranked { scroll-margin-top:84px; }
+  #li-card, #who-card, #detail, #ranked { scroll-margin-top:84px; }
 
   /* Reveal on scroll */
   .reveal { opacity:0; transform:translateY(14px); transition:opacity var(--slow) var(--ease), transform var(--slow) var(--ease); }
@@ -363,7 +365,7 @@
           <div class="card-head"><h2>Up next</h2><span class="muted" id="due-count"></span></div>
           <ul class="list" id="reminders"></ul>
         </div>
-        <div class="card">
+        <div class="card" id="who-card">
           <div class="card-head"><h2>Who to contact next</h2></div>
           <p class="muted" style="margin:0 0 var(--s2)">NYU alum +3 · same club +2 · target role +2 · has email +1</p>
           <ul class="list" id="ranked"></ul>
@@ -433,7 +435,7 @@
 </div>
 <div id="toast" aria-live="polite"></div>
 
-<script src="factcheck.js?v=2026-12-06l"></script>
+<script src="factcheck.js?v=2026-12-06m"></script>
 <script>
 /* ============================================================
    Contacts, LinkedIn CSV import, ranking and reminders.
@@ -972,8 +974,9 @@ function renderDetail() {
       <div><h2>${esc(nameOf(c))}</h2><div class="muted">${esc(c.position)}${c.company ? " · " + esc(c.company) : ""}${c.email ? " · " + esc(c.email) : ""}</div>
       <a class="li-link" href="${esc(liHref(c)[0])}" target="_blank" rel="noopener">${liHref(c)[1]} ↗</a></div>
       <button class="ghost d-del" onclick="deleteContact()" aria-label="Delete ${esc(nameOf(c))}">Delete</button></div>
-    <ol class="steps" aria-label="Status">${STATUSES.map((s, i) =>
-      `<li><button class="${i < at ? "done" : i === at ? "now" : ""}" ${i === at ? 'aria-current="step"' : ""} onclick="setStatusTo('${s}')">${label(s)}</button></li>`).join("")}</ol>
+    <p class="steps-hint"><b>Where you are with them.</b> Click a step once it has happened. This only updates your tracker: it doesn't send or schedule anything.</p>
+    <ol class="steps" aria-label="Where you are with them">${STATUSES.map((s, i) =>
+      `<li><button class="${i < at ? "done" : i === at ? "now" : ""}" ${i === at ? 'aria-current="step"' : ""} title="Mark as ${label(s)}" onclick="setStatusTo('${s}')">${label(s)}</button></li>`).join("")}</ol>
     ${reminders(c).some(r => r.kind === "follow-up") ? `<p class="row"><button class="primary" onclick="markFollowedUp()">I followed up</button></p>` : ""}
     <div class="tabs" role="tablist">${tab("draft", "Draft")}${tab("profile", "Profile")}${tab("notes", `Notes${c.notes?.length ? " · " + c.notes.length : ""}`)}</div>
 
@@ -992,10 +995,11 @@ function renderDetail() {
       <label for="d-body">Email</label><textarea id="d-body" data-for="${c.id}" style="min-height:220px" oninput="lastCheck=null; showCheck()" placeholder="Draft with AI, or paste or write your own.">${esc(body)}</textarea>
       <div id="check"></div>
       <p class="row send-row"><button onclick="recheck()">Check facts</button>
-        <button class="primary send" onclick="sendVia('gmail')" disabled>Send in Gmail</button>
-        <button class="send" onclick="sendVia('outlook')" disabled>Outlook</button>
-        <button class="send" onclick="sendVia('mail')" disabled>Mail app</button>
-        <button class="ghost" id="copy" onclick="copyDraft()" disabled>Copy</button></p>
+        <button class="primary send" onclick="sendVia('gmail')" disabled>Open draft in Gmail</button>
+        <button class="send" onclick="sendVia('outlook')" disabled>Open in Outlook</button>
+        <button class="send" onclick="sendVia('mail')" disabled>Open in Mail app</button>
+        <button class="ghost" id="copy" onclick="copyDraft()" disabled>Copy email</button></p>
+      <p class="muted send-note">These open a new email with the draft filled in. Nothing is sent until you press Send there yourself.</p>
       <p id="send-msg" class="msg"></p>
     </div>
 
@@ -1353,9 +1357,9 @@ if ("IntersectionObserver" in window) {
   document.querySelectorAll(".reveal").forEach((el, i) => { el.style.transitionDelay = i * 80 + "ms"; io.observe(el); });
 } else document.querySelectorAll(".reveal").forEach(el => el.classList.add("in"));
 </script>
-<script src="onboarding.js?v=2026-12-06l"></script>
-<script src="suggest.js?v=2026-12-06l"></script>
-<script src="ai.js?v=2026-12-06l"></script>
+<script src="onboarding.js?v=2026-12-06m"></script>
+<script src="suggest.js?v=2026-12-06m"></script>
+<script src="ai.js?v=2026-12-06m"></script>
 <script>
 /* The Bobcat guides the setup: waves hello, then cheers you on. */
 const _obRender = obRender;
