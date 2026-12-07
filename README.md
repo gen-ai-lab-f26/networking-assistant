@@ -88,6 +88,5 @@ python3 tests/check.py      # automated checks (no API key needed)
 
 - Turning coffee chat notes into suggested custom-field values and a thank-you draft
 - Drafting a LinkedIn message (only emails for now)
-- Logging emails and chats from Gmail or a calendar automatically (left out on purpose: see INTENT section 8)
 - Measuring cost per draft
 - Running the five checks in TEST_LOG.md with real profiles and testers
