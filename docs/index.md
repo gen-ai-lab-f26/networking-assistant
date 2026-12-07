@@ -31,8 +31,8 @@ For NYU students recruiting for internships: keep every networking contact in on
 
 ## Your data
 
-- **Saved in your browser.** Contacts, notes and your resume text live in this browser. You don't need an account.
-- **Sign in to sync (optional).** Sign in with Google to save a copy to your account and open your work on any device. It's stored with Supabase, and database rules let only you read or change it. Delete it any time in Settings.
+- **Saved in your browser.** Contacts, notes and your resume text live in this browser. You can use the app without an account.
+- **Sign in with Google (optional).** Click Sign in (top right) to save your work to your account and open it on any device. It's stored with Supabase, and database rules let only you read or change it. Delete it any time: click your picture → Account and data.
 - **AI drafts.** When you click Write my email, that contact's profile and your setup go to an AI model (through OpenRouter) to write the draft. Nothing is sent until you click.
 - **Find email and add by link.** These send the person's name, company or LinkedIn link to Apollo.io to look up their work email, title and past jobs. Only when you click.
 - **Sending.** The app never sends email for you. Open draft in Gmail, Outlook or Mail app opens a new email with the draft filled in, and nothing goes out until you press Send there.
