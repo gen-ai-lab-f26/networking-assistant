@@ -122,7 +122,7 @@ function parsePeoplePaste(text, links = {}) {
   lines.forEach((l, i) => {
     // Search results today: "Jane Doe • 2nd" (the name and connection degree on one line).
     let m = l.match(/^(.+?)\s*[•·]\s*(1st|2nd|3rd\+?)$/i);
-    if (m && !/^(•|·)/.test(l)) { anchors.push([i, m[1].trim()]); return; }
+    if (m && !/^(•|·)/.test(l)) { anchors.push([i, m[1].trim(), m[2].toLowerCase().replace("+", "")]); return; }
     m = l.match(/^View (.+?)[’']s? profile$/i);
     if (m) { anchors.push([i, m[1].trim()]); return; }
     if (/^member[’']s name$/i.test(l) && lines[i + 1]) anchors.push([i + 1, lines[i + 1]]);
@@ -133,7 +133,7 @@ function parsePeoplePaste(text, links = {}) {
     if (next && HEADLINE_WORDS.test(next) && !looksLikeName(next)) anchors.push([i, l]);
   });
   const seen = new Set(), people = [];
-  anchors.forEach(([i, rawName], k) => {
+  anchors.forEach(([i, rawName, degree], k) => {
     const name = rawName.replace(/\s*\(.*?\)\s*/g, " ").replace(/,.*$/, "").trim();
     const key = name.toLowerCase();
     if (!name || seen.has(key) || !/\s/.test(name)) return;
@@ -144,11 +144,12 @@ function parsePeoplePaste(text, links = {}) {
     const headline = after.find(x => !looksLikePlace(x) && x.length >= 3 && x.length <= 140) || "";
     const location = after.slice(after.indexOf(headline) + 1, after.indexOf(headline) + 3).find(looksLikePlace) || "";
     const summary = after.find(x => x !== headline && x.length > 80) || "";
+    if (!degree) degree = (lines.slice(i + 1, i + 3).join(" ").match(/\b(1st|2nd|3rd)\b/i) || [])[1]?.toLowerCase() || "";
     let [position, company] = headline ? splitHeadline(headline) : ["", ""];
     if (!company && summary) [position, company] = jobFromSummary(summary) || [position, company];
     const parts = name.split(" ");
     people.push({ first_name: parts[0], last_name: parts.slice(1).join(" "), position, company, headline, location, summary,
-      linkedin_url: profileLinks[key] || "" });
+      linkedin_url: profileLinks[key] || "", degree });
   });
   return people;
 }
@@ -168,9 +169,9 @@ function addFromPaste() {
   const box = $("li-paste"), say = t => { if ($("li-msg")) $("li-msg").textContent = t; };
   const found = parsePeoplePaste(box.value, pastedLinks);
   if (!found.length) { say("We couldn't find any people in that. Copy the whole results page (Cmd+A, then Cmd+C) and paste again."); return; }
-  const contacts = found.map(p => newContact({ first_name: p.first_name, last_name: p.last_name, position: p.position, company: p.company,
+  const contacts = found.map(p => Object.assign(newContact({ first_name: p.first_name, last_name: p.last_name, position: p.position, company: p.company,
     linkedin_url: p.linkedin_url,
-    profile_text: [p.headline, p.location, p.summary].filter(Boolean).join("\n") }));
+    profile_text: [p.headline, p.location, p.summary].filter(Boolean).join("\n") }), p.degree ? { degree: p.degree } : {}));
   const [merged, added] = mergeImported(S.contacts, contacts);
   S.contacts = merged; pastedLinks = {}; update();
   say(`Found ${found.length} people, added ${added}${found.length - added ? ` (${found.length - added} already saved)` : ""}.`);
@@ -281,6 +282,11 @@ function fillRow(c) {
         <button class="ghost" onclick="whoSkip('${c.id}')">Not interested</button><span id="fill-msg-${c.id}" class="msg"></span></div></div></li>`;
 }
 
+/* "80% match: NYU Stern alum +30, Works in your target role +25, ..." so the number explains itself. */
+function matchWhy(r) {
+  const keys = r.keys || score(byId(r.id), S.me)[2];
+  return `${r.points}% match: ` + (keys.length ? keys.map(k => `${POINTS[k][1]} +${POINTS[k][0]}`).join(", ") : "we don't know much about them yet");
+}
 function whoCard(r) {
   const c = byId(r.id), tags = personTags(c), isNew = !whoSeen.has(c.id);
   const li = c.linkedin_url && !/\/in\/sample-/.test(c.linkedin_url)
@@ -291,12 +297,14 @@ function whoCard(r) {
     <div class="li-main"><b><a href="#" onclick="pick('${c.id}');return false">${esc(nameOf(c))}</a></b>
       <span class="who-desc">${esc(describe(c))}</span>
       <div>${tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>${hint}
+      <span class="who-why">${esc(matchWhy(r))}</span>
       <div class="row who-actions"><button class="primary" onclick="whoDraft('${c.id}')">Draft</button>
         <button onclick="whoSave('${c.id}')">Save</button><button class="ghost" onclick="whoSkip('${c.id}')">Skip</button></div></div>
-    <span class="pts" title="${r.points} points: ${esc(r.reasons.join(", ") || "no matches yet")}">${r.points}</span></li>`;
+    <span class="pts match" title="${esc(matchWhy(r))}">${r.points}%<small>match</small></span></li>`;
 }
 
 function renderWho() {
+  if ($("match-help") && !$("match-help").textContent) $("match-help").textContent = MATCH_HELP;
   const top = whoNext();
   const fill = toFill();
   $("ranked").innerHTML = top.length ? top.map(whoCard).join("")
@@ -320,6 +328,9 @@ function renderWho() {
   const css = document.createElement("style");
   css.textContent = `
     #li-card.todo { border:2px dashed var(--accent); }
+    .pts.match { display:flex; flex-direction:column; align-items:flex-end; line-height:1; min-width:52px; }
+    .pts.match small { font:600 11px var(--font-ui); color:var(--muted); margin-top:2px; }
+    .who-why { display:block; font-size:12px; color:var(--muted); margin-top:4px; }
     #li-card.drag { background:var(--accent-soft); }
     #ranked li.who { cursor:default; align-items:flex-start; padding:var(--s3); margin:0 0 var(--s2); border:1px solid var(--line); }
     #ranked li.who:hover { transform:none; }
@@ -436,6 +447,15 @@ function renderWho() {
     check("A paste that came through as Markdown links still works, and keeps each profile link",
       ppl.length === 2 && ppl[0].company === "UBS" && ppl[0].linkedin_url === "https://www.linkedin.com/in/mia-tran-x/" && ppl[1].linkedin_url === "https://www.linkedin.com/in/ray-p-123/", ppl);
     check("Text with no people adds no one", parsePeoplePaste("Hello world\nThis is not a LinkedIn page").length === 0);
+    // Match %: Stern 30 + target role 25 + club 15 + city 10 + early career 10 = 90 (no email, no connection info).
+    const md = newContact({ first_name: "Dana", company: "Goldman Sachs", position: "Managing Director, Investment Banking", profile_text: "NYU Stern MBA" });
+    const [pa] = score(alex, ME), [pp] = score(priya, ME), [pm] = score(md, ME);
+    check("Match %: a Stern alum in your role, club and city is 90%; a consultant with an email is 20%; a Stern MD is 57%",
+      pa === 90 && pp === 20 && pm === 57, [pa, pp, pm]);
+    const ib = newContact({ first_name: "Lee", company: "Evercore", position: "Analyst", degree: "x" }); ib.degree = "1st";
+    check("Same field (Evercore = investment banking) and an existing connection count", score(ib, ME)[2].join() === "field,first,junior" && score(ib, ME)[0] === 32, score(ib, ME));
+    check("The card explains its %", matchWhy({ id: alex.id, points: 90, keys: score(alex, ME)[2] }).startsWith("90% match: NYU Stern alum +30, Works in your target role +25"));
+    check("A LinkedIn paste remembers the connection degree", parsePeoplePaste(REAL)[0].degree === "1st", parsePeoplePaste(REAL).map(p => p.degree));
     const t = $("tests"), m = t.textContent.match(/(\d+) of (\d+) checks passed$/);
     const passed = out.filter(l => l.startsWith("PASS")).length;
     t.textContent = t.textContent.replace(/\n\n\d+ of \d+ checks passed$/, "") + "\n" + out.join("\n")
