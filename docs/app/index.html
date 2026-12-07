@@ -144,7 +144,12 @@
   ul.list li.empty { cursor:default; color:var(--muted); } ul.list li.empty:hover { background:none; transform:none; }
   .li-main { flex:1 1 8em; min-width:0; }
   ul.list li { flex-wrap:wrap; row-gap:var(--s1); }
-  .ev-pct { color:var(--accent); font-weight:700; }
+  .ev-pct { color:var(--accent); font-weight:700; font-size:inherit; padding:0; border:0; background:none; border-radius:4px; }
+  .ev-pct:hover:not(:disabled) { text-decoration:underline; transform:none; }
+  .ev-why { flex:1 1 100%; font-size:13px; padding:var(--s2) var(--s3); margin-top:var(--s1); border-radius:var(--r-sm); background:var(--card); border:1px solid var(--line); cursor:default; }
+  .ev-why .why-tags { margin:var(--s1) 0; } .ev-why .why-help { margin:var(--s1) 0 0; font-size:12px; } .ev-why p { margin:var(--s1) 0 0; }
+  .d-head .ev-why { margin-top:var(--s2); } .d-head button.link[data-why-btn] { font-size:13px; }
+  ul.list li > .ev-why { flex:1 1 100%; min-width:0; max-width:100%; white-space:normal; } .ev-why .tag { white-space:normal; }
   .li-acts { display:flex; align-items:center; gap:var(--s2); margin-left:auto; } .li-acts .tag { margin:0; }
   .li-main > b, .li-sub { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .li-sub { font-size:13px; color:var(--muted); }
   ul.list li > :not(.li-main) { flex:none; } .tag { white-space:nowrap; }
@@ -598,6 +603,23 @@ function score(c, me) {
 }
 const MATCH_HELP = "Match % = how well they fit you: NYU Stern alum 30 (other NYU 22) · your target role 25 (same field 12) · your club 15 · "
   + "a city you picked 10 · easy to reach 10 (has email or already connected; friend of a friend 5) · early career 10 (mid-level 5, very senior 2).";
+/* What makes up someone's match %: each rule they meet and its points. Open for anyone (Everyone list or their page). */
+const whyOpen = new Set();
+function matchBreakdown(c) {
+  const [pts, , keys] = score(c, S.me), sum = keys.reduce((n, k) => n + POINTS[k][0], 0);
+  const got = keys.map(k => `<span class="tag">${esc(POINTS[k][1])} +${POINTS[k][0]}</span>`).join("");
+  return `<b>${pts}% match</b>${sum > 100 ? ` <span class="muted">(${sum} points, capped at 100)</span>` : ""}
+    ${got ? `<div class="why-tags">${got}</div>` : `<p class="muted">We don't know much about them yet. Paste their profile (Profile tab) to score them.</p>`}
+    <p class="muted why-help">${esc(MATCH_HELP)}</p>`;
+}
+function toggleWhy(id, el) {
+  whyOpen.has(id) ? whyOpen.delete(id) : whyOpen.add(id);
+  document.querySelectorAll(`[data-why="${id}"]`).forEach(b => {
+    b.hidden = !whyOpen.has(id);
+    if (!b.hidden && !b.innerHTML.trim()) b.innerHTML = matchBreakdown(byId(id));
+  });
+  document.querySelectorAll(`[data-why-btn="${id}"]`).forEach(b => b.setAttribute("aria-expanded", whyOpen.has(id)));
+}
 function rank(contacts, me) {
   return contacts.map((c, i) => ({ c, i })).filter(({ c }) => c.status === "new" && !c.skipped && !c.saved)
     .map(({ c, i }) => { const [points, reasons, keys] = score(c, me); return { id: c.id, points, reasons, keys, i }; })
@@ -1223,9 +1245,10 @@ function renderEveryone() {
   $("all-count").textContent = S.contacts.length ? String(S.contacts.length) : "";
   $("everyone").innerHTML = people.map(({ c, pts }) =>
     `<li class="${c.id === selected ? "sel" : ""}" onclick="pick('${c.id}')"><span class="avatar">${esc(initials(c))}</span>
-     <span class="li-main" title="${esc(nameOf(c))}${c.company ? " · " + esc(c.company) : ""}"><b>${esc(nameOf(c))}</b><span class="li-sub"><span class="ev-pct" title="${pts}% match with you">${pts}% match</span>${c.company ? " · " + esc(c.company) : ""}</span></span><span class="li-acts"><span class="tag st-${c.status}">${label(c.status)}</span>
+     <span class="li-main" title="${esc(nameOf(c))}${c.company ? " · " + esc(c.company) : ""}"><b>${esc(nameOf(c))}</b><span class="li-sub"><button class="ev-pct" data-why-btn="${c.id}" aria-expanded="${whyOpen.has(c.id)}" onclick="event.stopPropagation();toggleWhy('${c.id}')" title="See what makes up ${pts}%">${pts}% match ▾</button>${c.company ? " · " + esc(c.company) : ""}</span></span><span class="li-acts"><span class="tag st-${c.status}">${label(c.status)}</span>
      <a class="in-link" href="${esc(liHref(c)[0])}" target="_blank" rel="noopener" onclick="event.stopPropagation()" aria-label="${esc(liHref(c)[1])}: ${esc(nameOf(c))}" title="${esc(liHref(c)[1])}">in ↗</a>
-     <button class="ghost row-del" onclick="event.stopPropagation();deleteContact('${c.id}')" aria-label="Delete ${esc(nameOf(c))}" title="Delete">✕</button></span></li>`).join("")
+     <button class="ghost row-del" onclick="event.stopPropagation();deleteContact('${c.id}')" aria-label="Delete ${esc(nameOf(c))}" title="Delete">✕</button></span>
+     <div class="ev-why" data-why="${c.id}" onclick="event.stopPropagation()" ${whyOpen.has(c.id) ? "" : "hidden"}>${whyOpen.has(c.id) ? matchBreakdown(c) : ""}</div></li>`).join("")
     || `<li class="empty">${q ? "No match." : "No contacts yet."}</li>`;
 }
 
@@ -1258,7 +1281,9 @@ function renderDetail() {
   $("detail").innerHTML = `
     <div class="d-head"><span class="avatar lg">${esc(initials(c))}</span>
       <div><h2>${esc(nameOf(c))}</h2><div class="muted">${esc(c.position)}${c.company ? " · " + esc(c.company) : ""}${c.email ? " · " + esc(c.email) : ""}</div>
-      <a class="li-link" href="${esc(liHref(c)[0])}" target="_blank" rel="noopener">${liHref(c)[1]} ↗</a></div>
+      <a class="li-link" href="${esc(liHref(c)[0])}" target="_blank" rel="noopener">${liHref(c)[1]} ↗</a>
+      · <button class="link" data-why-btn="${c.id}" aria-expanded="${whyOpen.has(c.id)}" onclick="toggleWhy('${c.id}')">${score(c, S.me)[0]}% match · see why</button>
+      <div class="ev-why" data-why="${c.id}" ${whyOpen.has(c.id) ? "" : "hidden"}>${whyOpen.has(c.id) ? matchBreakdown(c) : ""}</div></div>
       <button class="ghost d-del" onclick="deleteContact()" aria-label="Delete ${esc(nameOf(c))}">Delete</button></div>
     <p class="status-line">Status: <span class="tag st-${c.status}">${label(c.status)}</span> <button class="link" onclick="openTracker('${c.id}')">Change it in the Tracker →</button></p>
     ${reminders(c).some(r => r.kind === "follow-up") ? `<p class="row"><button class="primary" onclick="markFollowedUp()">I followed up</button></p>` : ""}
@@ -1563,6 +1588,7 @@ function runChecks() {
   const pf = personFields({ first_name: "Satya", last_name: "N", title: "CEO", company: "Microsoft", jobs: [{ title: "CEO", org: "Microsoft", start: "2014-02", end: "present" }] },
     "https://www.linkedin.com/in/satya-nadella/");
   check("Add by link keeps the full last name and lists past jobs", pf.last_name === "Nadella" && pf.profile_text.includes("- CEO at Microsoft (2014-02 to present)"), pf);
+  check("Anyone's match % can be broken down", matchBreakdown(newContact({ first_name: "A", last_name: "B", email: "a@b.com" })).includes("Has an email +10"), "");
   check("Add by link finds the last name in a link with no dash", personFields({ first_name: "Satya", last_name: "N" }, "https://www.linkedin.com/in/satyanadella/").last_name === "Nadella"
     && personFields({ first_name: "Ann", last_name: "L" }, "https://www.linkedin.com/in/al123/").last_name === "L.", "");
   check("Sync codes come from a pasted link", codeFrom("https://x/app/#sync=" + "ab".repeat(16)) === "ab".repeat(16) && codeFrom("nope") === "", "");
