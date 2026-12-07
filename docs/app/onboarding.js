@@ -78,14 +78,20 @@ function obRender() {
     <label>GPA (found in your resume, edit if wrong, leave blank to keep it out of drafts)</label><input id="ob-gpa" value="${esc(me.gpa)}" style="max-width:120px">`;
   if (obStep === 2) body = `
     <h2>Anything we should know about you?</h2>
-    <p class="muted" style="margin-top:0">The AI chat you use most (ChatGPT, Claude, Gemini...) already knows you. Copy this prompt, paste it there, then paste its answer below.</p>
-    <div class="note" style="white-space:pre-wrap">${esc(ABOUT_ME_PROMPT)}</div>
-    <p class="row"><button onclick="obCopy()">Copy prompt</button> <span id="ob-copy-msg" class="msg"></span></p>
-    <label>Paste the answer here (read it first and delete anything that isn't true)</label><textarea id="ob-about" style="min-height:160px">${esc(me.about_me)}</textarea>`;
+    <p class="muted" style="margin-top:0">Your AI chat already knows you. Our prompt asks it to describe you.</p>
+    <ol class="ob-how">
+      <li><button onclick="obCopy()">Copy prompt</button> <span id="ob-copy-msg" class="msg"></span>
+        <details><summary class="muted">See the prompt</summary><div class="note" style="white-space:pre-wrap">${esc(ABOUT_ME_PROMPT)}</div></details></li>
+      <li>Paste it into <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a>, <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a> or <a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a> ↗</li>
+      <li>Paste the AI's answer below (not the prompt)</li>
+    </ol>
+    <label>The AI's answer (delete anything that isn't true)</label><textarea id="ob-about" style="min-height:140px" placeholder="Paste what the AI wrote about you" oninput="obAboutCheck()">${esc(me.about_me)}</textarea>
+    <p id="ob-about-msg" class="msg"></p>`;
   $("ob-body").innerHTML = `<div class="ob-steps">${dots}</div>${body}`;
   $("ob-back").hidden = obStep === 0;
   $("ob-next").textContent = obStep === 2 ? "Done" : "Next";
   if (obStep === 1) $("ob-file").onchange = e => obReadFile(e.target.files[0]);
+  if (obStep === 2) obAboutCheck();
 }
 
 /* Save what's on the current step into S.me. */
@@ -139,18 +145,26 @@ async function obPdfText(file) {
   return pages.join("\n\n");
 }
 
+/* Testers pasted our prompt straight into the box. Catch that and say what to do instead. */
+const isOurPrompt = t => /based on everything you know about me|write a short profile of me/i.test(t || "");
+function obAboutCheck() {
+  const bad = isOurPrompt($("ob-about")?.value);
+  if ($("ob-about-msg")) $("ob-about-msg").textContent = bad ? "That's our prompt. Paste it into ChatGPT, Claude or Gemini, then paste its answer here." : "";
+  return !bad;
+}
 async function obCopy() {
-  try { await navigator.clipboard.writeText(ABOUT_ME_PROMPT); $("ob-copy-msg").textContent = "Copied. Paste it into your AI chat."; }
+  try { await navigator.clipboard.writeText(ABOUT_ME_PROMPT); $("ob-copy-msg").textContent = "Copied. Now do step 2."; }
   catch { $("ob-copy-msg").textContent = "Couldn't copy. Select the text above and copy it."; }
 }
 
 function obNext() {
+  if (obStep === 2 && !obAboutCheck()) return;
   obCollect();
   if (obStep < 2) { obStep++; obRender(); return; }
   S.me.onboarded = true; obClose();
 }
 function obBack() { obCollect(); obStep = Math.max(0, obStep - 1); obRender(); }
-function obSkip() { obCollect(); S.me.onboarded = true; obClose(); }
+function obSkip() { if (obStep === 2 && isOurPrompt($("ob-about").value)) $("ob-about").value = ""; obCollect(); S.me.onboarded = true; obClose(); }
 function obClose() { $("ob").hidden = true; update(); }
 function openOnboarding(step = 0) { obStep = step; $("ob").hidden = false; obRender(); }
 
@@ -170,6 +184,10 @@ function obSummary() {
     #ob { position:fixed; inset:0; background:rgba(0,0,0,.35); display:flex; align-items:flex-start; justify-content:center; padding:40px 12px; overflow:auto; z-index:10; }
     #ob[hidden] { display:none; }
     #ob .card { width:100%; max-width:620px; margin:0; }
+    .ob-how { margin:0 0 12px; padding-left:22px; line-height:1.5; }
+    .ob-how li { margin:0 0 8px; }
+    .ob-how details { margin-top:6px; }
+    .ob-how summary { cursor:pointer; font-size:13px; }
     .ob-steps { display:flex; gap:12px; font-size:12px; color:var(--muted); margin-bottom:12px; flex-wrap:wrap; }
     .ob-dot.on { color:var(--accent); font-weight:600; }
     .chips { display:flex; flex-wrap:wrap; gap:6px; }
@@ -217,6 +235,7 @@ function obSummary() {
     const out = [];
     const check = (name, pass, detail) => out.push(`${pass ? "PASS" : "FAIL"}  ${name}${pass ? "" : "  " + JSON.stringify(detail)}`);
     check("Setup finds the GPA in a resume", findGpa("Education\nNYU Stern, BS Finance, May 2028\nGPA: 3.85/4.0") === "3.85", findGpa("GPA: 3.85/4.0"));
+    check("Setup catches our own prompt pasted as the answer", isOurPrompt(ABOUT_ME_PROMPT) && !isOurPrompt("I'm a sophomore at NYU Stern studying finance."));
     check("Setup finds no GPA when there is none", findGpa("NYU Stern, BS Finance, 2028") === "", findGpa("NYU Stern, BS Finance, 2028"));
     const t = $("tests"), m = t.textContent.match(/(\d+) of (\d+) checks passed$/);
     const passed = out.filter(l => l.startsWith("PASS")).length;
