@@ -56,7 +56,29 @@ function trackerRows(contacts, filter = "all", query = "", now = new Date()) {
 }
 
 function trackerOpen() { return location.hash === "#tracker"; }
-function openTracker() { if (!trackerOpen()) location.hash = "tracker"; else showTracker(); }
+let trackerFocus = null;
+/* Open the tracker. Given a person's id, show everyone, scroll their row to the top and flash it. */
+function openTracker(id) {
+  trackerFocus = typeof id === "string" ? id : null;
+  if (trackerFocus) { trackerFilter = "all"; trackerQuery = ""; }
+  if (!trackerOpen()) location.hash = "tracker"; else showTracker();
+}
+let trackerFlash = { id: null, until: 0 };
+function focusTrackerRow(id) {
+  trackerFlash = { id, until: Date.now() + 3000 };
+  const row = document.querySelector(`.tr-row[data-id="${id}"]`); if (!row) return scrollTo(0, 0);
+  row.classList.add("flash");
+  requestAnimationFrame(() => {
+    // Rows near the bottom can't reach the top of the screen, so add just enough room below the list.
+    const t = $("tracker"), want = row.getBoundingClientRect().top + scrollY - 84;
+    const short = want - (document.documentElement.scrollHeight - innerHeight);
+    if (short > 0) t.style.paddingBottom = `${short}px`;
+    row.scrollIntoView({ block: "start", behavior: "auto" });
+  });
+  row.querySelector("select")?.focus({ preventScroll: true });
+  clearTimeout(focusTrackerRow.t);
+  focusTrackerRow.t = setTimeout(() => document.querySelector(`.tr-row[data-id="${id}"]`)?.classList.remove("flash"), 3000);
+}
 function closeTracker(id) {
   history.pushState(null, "", location.pathname + location.search);
   showTracker();
@@ -66,7 +88,8 @@ function closeTracker(id) {
 function showTracker() {
   const landing = !$("landing").hidden, on = trackerOpen() && !landing;
   $("tracker").hidden = !on;
-  if (on) { $("app").hidden = true; renderTracker(); scrollTo(0, 0); }
+  $("tracker").style.paddingBottom = "";
+  if (on) { $("app").hidden = true; renderTracker(); const id = trackerFocus; trackerFocus = null; if (id) focusTrackerRow(id); else scrollTo(0, 0); }
   else { $("app").hidden = landing; render(); }
   $("nav-tracker")?.setAttribute("aria-current", on ? "page" : "false");
 }
@@ -91,7 +114,7 @@ function renderTracker() {
   const rows = trackerRows(all, trackerFilter, trackerQuery, now);
   const row = c => {
     const n = nextStep(c, now), li = c.linkedin_url && !/\/in\/sample-/.test(c.linkedin_url) ? c.linkedin_url : "";
-    return `<li class="tr-row">
+    return `<li class="tr-row${trackerFlash.id === c.id && Date.now() < trackerFlash.until ? " flash" : ""}" data-id="${c.id}">
       <span class="avatar">${esc(initials(c))}</span>
       <div class="tr-who"><b>${esc(nameOf(c))}</b><span class="li-sub">${esc(c.position || "")}${c.company ? (c.position ? " · " : "") + esc(c.company) : ""}</span></div>
       <label class="tr-status"><span class="sr-only">Status for ${esc(nameOf(c))}</span>
@@ -141,6 +164,8 @@ function renderTracker() {
     .tr-when { font-size:13px; color:var(--muted); }
     .tr-next { font-size:14px; } .tr-next.due { color:var(--bad); font-weight:600; } .tr-next.soon { color:var(--ink); font-weight:600; } .tr-next.done { color:var(--ok); }
     .tr-ph { visibility:hidden; }
+    .tr-row { scroll-margin-top:84px; } .tr-list li.tr-row.flash { background:var(--accent-soft); box-shadow:0 0 0 2px var(--accent) inset; transition:none; }
+    .tr-list li.tr-row { transition:background 600ms var(--ease), box-shadow 600ms var(--ease); }
     .tr-acts { display:flex; gap:var(--s1); justify-content:flex-end; } .tr-acts button, .tr-acts .btn { padding:5px 12px; font-size:13px; white-space:nowrap; }
     #nav-tracker[aria-current="page"] { color:var(--accent); text-decoration:underline; text-underline-offset:4px; }
     .steps-hint .link { font-size:inherit; }
@@ -167,7 +192,6 @@ function renderTracker() {
   const prevRender = render;
   render = function () { prevRender(); if (trackerOpen() && !$("app").hidden) { $("app").hidden = true; $("tracker").hidden = false; } if (!$("tracker").hidden) renderTracker(); };
   addEventListener("hashchange", showTracker);
-  addEventListener("popstate", showTracker);
   if (trackerOpen()) showTracker();
 
   if (typeof isTest !== "undefined" && isTest && $("tests")) {
