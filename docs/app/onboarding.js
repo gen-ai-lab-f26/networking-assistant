@@ -78,11 +78,11 @@ function obRender() {
     <label>GPA (found in your resume, edit if wrong, leave blank to keep it out of drafts)</label><input id="ob-gpa" value="${esc(me.gpa)}" style="max-width:120px">`;
   if (obStep === 2) body = `
     <h2>Anything we should know about you?</h2>
-    <p class="muted" style="margin-top:0">Your AI chat already knows you. Our prompt asks it to describe you.</p>
+    <p class="muted" style="margin-top:0">Go to the AI chat that knows you best (the one you use most). Our prompt asks it to describe you.</p>
     <ol class="ob-how">
       <li><button onclick="obCopy()">Copy prompt</button> <span id="ob-copy-msg" class="msg"></span>
         <details><summary class="muted">See the prompt</summary><div class="note" style="white-space:pre-wrap">${esc(ABOUT_ME_PROMPT)}</div></details></li>
-      <li>Paste it into <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a>, <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a> or <a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a> ↗</li>
+      <li>Paste it into your main AI chat: <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a>, <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a> or <a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a> ↗</li>
       <li>Paste the AI's answer below (not the prompt)</li>
     </ol>
     <label>The AI's answer (delete anything that isn't true)</label><textarea id="ob-about" style="min-height:140px" placeholder="Paste what the AI wrote about you" oninput="obAboutCheck()">${esc(me.about_me)}</textarea>
@@ -149,11 +149,11 @@ async function obPdfText(file) {
 const isOurPrompt = t => /based on everything you know about me|write a short profile of me/i.test(t || "");
 function obAboutCheck() {
   const bad = isOurPrompt($("ob-about")?.value);
-  if ($("ob-about-msg")) $("ob-about-msg").textContent = bad ? "That's our prompt. Paste it into ChatGPT, Claude or Gemini, then paste its answer here." : "";
+  if ($("ob-about-msg")) $("ob-about-msg").textContent = bad ? "That's our prompt. Paste it into the AI chat that knows you best, then paste its answer here." : "";
   return !bad;
 }
 async function obCopy() {
-  try { await navigator.clipboard.writeText(ABOUT_ME_PROMPT); $("ob-copy-msg").textContent = "Copied. Now do step 2."; }
+  try { await navigator.clipboard.writeText(ABOUT_ME_PROMPT); $("ob-copy-msg").textContent = "Copied. Now paste it into the AI chat that knows you best."; }
   catch { $("ob-copy-msg").textContent = "Couldn't copy. Select the text above and copy it."; }
 }
 
