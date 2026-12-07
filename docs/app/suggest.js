@@ -10,7 +10,8 @@
      fetch LinkedIn ourselves: the student copies what's on their screen.
    - An old Connections.csv/.zip can still be attached; names-only people
      from it wait in a "fill in" queue. Read in this browser only.
-   - The top 3 filled-in people by the visible rules are shown as cards:
+   - The top 6 filled-in people by the visible rules are shown as cards in a
+     scroll box the height of 3; the top 2 are marked "Recommended to reach out":
      a one-line "who they are" and short tags, from saved info, no AI.
    - Layout: this card sits left of "Who to contact next", so people added
      here visibly land in the list next to it. Adding one person by link
@@ -21,7 +22,9 @@
    ============================================================ */
 const LI_ALUMNI_URL = "https://www.linkedin.com/school/nyu-stern-school-of-business/people/";
 const LI_CONNECTIONS_URL = "https://www.linkedin.com/mynetwork/invite-connect/connections/";
-const WHO_COUNT = 3;
+const WHO_COUNT = 6;      // people in the list
+const WHO_VISIBLE = 3;    // how many fit before you scroll
+const WHO_PICKS = 2;      // top ones marked "Recommended to reach out"
 const FIELDS = [
   ["Investment banking", /investment bank|\bibd\b|m&a|mergers|capital markets|leveraged finance|restructuring|goldman|morgan stanley|evercore|lazard|centerview|moelis|jpmorgan|j\.p\. morgan/],
   ["Investing", /private equity|venture|asset management|hedge fund|portfolio manag|blackstone|\bkkr\b|carlyle|investment (associate|analyst)/],
@@ -287,14 +290,14 @@ function matchWhy(r) {
   const keys = r.keys || score(byId(r.id), S.me)[2];
   return `${r.points}% match: ` + (keys.length ? keys.map(k => `${POINTS[k][1]} +${POINTS[k][0]}`).join(", ") : "we don't know much about them yet");
 }
-function whoCard(r) {
-  const c = byId(r.id), tags = personTags(c), isNew = !whoSeen.has(c.id);
+function whoCard(r, i = 0) {
+  const c = byId(r.id), tags = personTags(c), isNew = !whoSeen.has(c.id), rec = i < WHO_PICKS;
   const li = c.linkedin_url && !/\/in\/sample-/.test(c.linkedin_url)
     ? `<a href="${esc(c.linkedin_url)}" target="_blank" rel="noopener">View on LinkedIn ↗</a>` : "";
   const hint = !c.profile_text ? `<span class="who-hint">Paste their profile (Profile tab) to check for NYU and clubs.${li ? " " + li : ""}</span>` : (li ? `<span class="who-hint">${li}</span>` : "");
-  return `<li class="who${isNew && whoSeen.size ? " enter" : ""}${c.id === selected ? " sel" : ""}">
+  return `<li class="who${rec ? " rec" : ""}${isNew && whoSeen.size ? " enter" : ""}${c.id === selected ? " sel" : ""}">
     <span class="avatar">${esc(initials(c))}</span>
-    <div class="li-main"><b><a href="#" onclick="pick('${c.id}');return false">${esc(nameOf(c))}</a></b>
+    <div class="li-main">${rec ? `<span class="who-rec">★ Recommended to reach out</span>` : ""}<b><a href="#" onclick="pick('${c.id}');return false">${esc(nameOf(c))}</a></b>
       <span class="who-desc">${esc(describe(c))}</span>
       <div>${tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>${hint}
       <span class="who-why">${esc(matchWhy(r))}</span>
@@ -303,14 +306,33 @@ function whoCard(r) {
     <span class="pts match" title="${esc(matchWhy(r))}">${r.points}%<small>match</small></span></li>`;
 }
 
+/* Keep the list the height of the first 3 cards; the rest are a scroll away. */
+function whoFit(n) {
+  const ul = $("ranked"); if (!ul) return;
+  let hint = $("who-scroll-hint");
+  if (!hint) { hint = document.createElement("p"); hint.id = "who-scroll-hint"; hint.className = "muted"; ul.after(hint); }
+  const more = n - WHO_VISIBLE;
+  hint.textContent = more > 0 ? `Scroll for ${more} more match${more > 1 ? "es" : ""} ↓` : "";
+  ul.classList.toggle("who-scroll", more > 0);
+  ul.style.maxHeight = "";
+  if (more <= 0) return;
+  requestAnimationFrame(() => {
+    const cards = [...ul.children].slice(0, WHO_VISIBLE + 1);
+    if (cards.length <= WHO_VISIBLE || !cards[0].offsetHeight) return;
+    // Show 3 full cards plus a sliver of the 4th, so it's clear there's more below.
+    ul.style.maxHeight = (cards[WHO_VISIBLE].getBoundingClientRect().top - ul.getBoundingClientRect().top + ul.scrollTop + 28) + "px";
+  });
+}
+addEventListener("resize", () => whoFit(whoNext().length));
 function renderWho() {
   if ($("match-help") && !$("match-help").textContent) $("match-help").textContent = MATCH_HELP;
   const top = whoNext();
   const fill = toFill();
   $("ranked").innerHTML = top.length ? top.map(whoCard).join("")
-    + (top.length < WHO_COUNT ? `<li class="empty">${fill.length ? "Fill in more people below to get a full 3." : "That's everyone left to suggest. Search LinkedIn or add people."}</li>` : "")
-    : `<li class="empty">${fill.length ? "Fill in a few people below and your top 3 shows up here." : S.contacts.length ? "No one new to suggest. Search LinkedIn, add people, or undo a skip below." : "Paste a LinkedIn search page into Find people to get your top 3."}</li>`;
+    + (top.length < WHO_COUNT ? `<li class="empty">${fill.length ? "Fill in more people below to see more matches." : "That's everyone left to suggest. Search LinkedIn or add people."}</li>` : "")
+    : `<li class="empty">${fill.length ? "Fill in a few people below and your top matches show up here." : S.contacts.length ? "No one new to suggest. Search LinkedIn, add people, or undo a skip below." : "Paste a LinkedIn search page into Find people to get your top matches."}</li>`;
   top.forEach(r => whoSeen.add(r.id));
+  whoFit(top.length);
 
   const saved = S.contacts.filter(c => c.saved), skipped = S.contacts.filter(c => c.skipped);
   const row = (c, btns) => `<li><span class="avatar">${esc(initials(c))}</span><span class="li-main" title="${esc(nameOf(c))} · ${esc(describe(c))}"><b>${esc(nameOf(c))}</b><span class="li-sub">${esc(describe(c))}</span></span>
@@ -334,6 +356,11 @@ function renderWho() {
     #li-card.drag { background:var(--accent-soft); }
     #ranked li.who { cursor:default; align-items:flex-start; padding:var(--s3); margin:0 0 var(--s2); border:1px solid var(--line); }
     #ranked li.who:hover { transform:none; }
+    #ranked.who-scroll { overflow-y:auto; overscroll-behavior:contain; padding-right:4px; position:relative; }
+    #ranked li.who.rec { border-color:var(--accent); background:var(--accent-soft); }
+    .who-rec { display:inline-block; font:600 11px var(--font-ui); color:var(--accent); text-transform:uppercase; letter-spacing:.04em; margin:0 0 4px; }
+    #who-scroll-hint { margin:var(--s1) 0 0; font-size:12px; text-align:center; }
+    #who-scroll-hint:empty { display:none; }
     #ranked li.who b a { color:inherit; text-decoration:none; } #ranked li.who b a:hover { color:var(--accent); text-decoration:underline; }
     .who-desc { display:block; font-size:14px; color:var(--ink); margin:2px 0 2px; }
     .who-hint { display:block; font-size:12px; color:var(--muted); margin-top:var(--s1); }
@@ -405,18 +432,20 @@ function renderWho() {
     check("A consultant gets 'Field: Consulting' and 'Has email', and no made-up NYU tag",
       tags.includes("Field: Consulting") && tags.includes("Has email") && !tags.some(t => t.includes("NYU")), tags);
     check("One-line description comes from title and company", describe(alex) === "Investment Banking Analyst at Goldman Sachs", describe(alex));
-    const saved = S; S = { me: ME, contacts: ["A", "B", "C", "D", "E"].map(n => newContact({ first_name: n, company: "Firm " + n })) };
+    const saved = S; S = { me: ME, contacts: ["A", "B", "C", "D", "E", "F", "G", "H"].map(n => newContact({ first_name: n, company: "Firm " + n })) };
     const saved_ids = S.contacts.map(c => c.id), first = whoNext().map(r => r.id);
     S.contacts[0].skipped = true; S.contacts[1].saved = true;
     const after = whoNext().map(r => r.id);
+    const recs = whoNext().map((r, i) => whoCard(r, i).includes("Recommended to reach out"));
     S = saved;
-    check("Skip and Save each free a spot, and the next person fills it (still 3)",
-      first.length === 3 && after.join() === [2, 3, 4].map(i => saved_ids[i]).join(), { first, after });
+    check("The top 2 cards say 'Recommended to reach out', the rest don't", recs.join() === "true,true,false,false,false,false", recs);
+    check("Skip and Save each free a spot, and the next person fills it (still 6)",
+      first.length === 6 && after.join() === [2, 3, 4, 5, 6, 7].map(i => saved_ids[i]).join(), { first, after });
     const bare = newContact({ first_name: "Sam", last_name: "Park", linkedin_url: "https://www.linkedin.com/in/x" });
     S = { me: ME, contacts: [bare, newContact({ first_name: "Kim", company: "Lazard" })] };
     const filledOnly = whoNext().map(r => r.id), waiting = toFill().map(c => c.id);
     S = saved;
-    check("Names-only people from LinkedIn's file wait in 'Fill in', not the top 3",
+    check("Names-only people from LinkedIn's file wait in 'Fill in', not the top matches",
       filledOnly.length === 1 && waiting.length === 1 && waiting[0] === bare.id, { filledOnly, waiting });
     const h = headlineOf("Sam Park\nHe/Him\n· 1st\nAnalyst at Evercore | NYU Stern '24\nNew York, New York", bare);
     check("Fill-in reads the headline under their name", h === "Analyst at Evercore | NYU Stern '24", h);
