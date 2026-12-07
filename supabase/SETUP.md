@@ -38,6 +38,21 @@ Students sign in with Google. Until `SUPABASE_URL` and `SUPABASE_KEY` are filled
    - Site URL: `https://gen-ai-lab-f26.github.io/networking-assistant/app/`
    - Redirect URLs: add `https://gen-ai-lab-f26.github.io/networking-assistant/app/**` and
      `http://127.0.0.1:8765/app/**`
+3. **Authentication → Sign In / Providers → Email:** turn **Enable email provider** off and save.
+   Google is the only way in, so nobody can make a password account.
+4. **Advisors → Security Advisor → Rerun linter.** It should show 0 errors. The one leftover warning,
+   "Leaked password protection", doesn't apply because password sign-in is off.
+
+## Check that the data is locked down
+
+Run these from any terminal with the publishable key. Each should say `permission denied` or return `[]`:
+
+```bash
+curl -s "https://<ref>.supabase.co/rest/v1/user_data?select=*" -H "apikey: <publishable key>"
+```
+
+Signed-out visitors can't read, add, change or delete anything in `user_data`. Signed-in students
+only reach their own row (the rules in `schema.sql`).
 
 ## 4. Turn it on in the app
 
