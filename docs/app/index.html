@@ -173,7 +173,7 @@
   .row-del:hover { color:var(--bad); }
   .in-link { flex:none; font-size:12px; font-weight:700; padding:2px 8px; border-radius:var(--r-pill); border:1px solid var(--line, #ddd); color:var(--accent); text-decoration:none; }
   .in-link:hover { background:var(--accent-soft); }
-  .steps-hint { font-size:13px; color:var(--muted); margin:var(--s4) 0 0; } .steps-hint b { color:var(--ink); }
+  .status-line { font-size:14px; color:var(--muted); margin:var(--s3) 0 0; display:flex; align-items:center; gap:var(--s2); flex-wrap:wrap; } .status-line .tag { margin:0; } .status-line .link { font-size:14px; }
   .send-note { font-size:13px; margin:0; }
   .steps { display:flex; gap:0; list-style:none; padding:0; margin:var(--s2) 0 var(--s2); overflow-x:auto; scrollbar-width:none; }
   .steps li { flex:1 0 auto; }
@@ -435,7 +435,7 @@
 </div>
 <div id="toast" aria-live="polite"></div>
 
-<script src="factcheck.js?v=2026-12-06t"></script>
+<script src="factcheck.js?v=2026-12-06u"></script>
 <script>
 /* ============================================================
    Contacts, LinkedIn CSV import, ranking and reminders.
@@ -997,9 +997,7 @@ function renderDetail() {
       <div><h2>${esc(nameOf(c))}</h2><div class="muted">${esc(c.position)}${c.company ? " · " + esc(c.company) : ""}${c.email ? " · " + esc(c.email) : ""}</div>
       <a class="li-link" href="${esc(liHref(c)[0])}" target="_blank" rel="noopener">${liHref(c)[1]} ↗</a></div>
       <button class="ghost d-del" onclick="deleteContact()" aria-label="Delete ${esc(nameOf(c))}">Delete</button></div>
-    <p class="steps-hint"><b>Where you are with them.</b> Click a step once it has happened. This only updates your tracker: it doesn't send or schedule anything. <button class="link" onclick="openTracker()">See everyone in the Tracker →</button></p>
-    <ol class="steps" aria-label="Where you are with them">${STATUSES.map((s, i) =>
-      `<li><button class="${i < at ? "done" : i === at ? "now" : ""}" ${i === at ? 'aria-current="step"' : ""} title="Mark as ${label(s)}" onclick="setStatusTo('${s}')">${label(s)}</button></li>`).join("")}</ol>
+    <p class="status-line">Status: <span class="tag st-${c.status}">${label(c.status)}</span> <button class="link" onclick="openTracker()">Change it in the Tracker →</button></p>
     ${reminders(c).some(r => r.kind === "follow-up") ? `<p class="row"><button class="primary" onclick="markFollowedUp()">I followed up</button></p>` : ""}
     <div class="tabs" role="tablist">${tab("draft", "Draft")}${tab("profile", "Profile")}${tab("notes", `Notes${c.notes?.length ? " · " + c.notes.length : ""}`)}</div>
 
@@ -1380,10 +1378,10 @@ if ("IntersectionObserver" in window) {
   document.querySelectorAll(".reveal").forEach((el, i) => { el.style.transitionDelay = i * 80 + "ms"; io.observe(el); });
 } else document.querySelectorAll(".reveal").forEach(el => el.classList.add("in"));
 </script>
-<script src="onboarding.js?v=2026-12-06t"></script>
-<script src="suggest.js?v=2026-12-06t"></script>
-<script src="ai.js?v=2026-12-06t"></script>
-<script src="tracker.js?v=2026-12-06t"></script>
+<script src="onboarding.js?v=2026-12-06u"></script>
+<script src="suggest.js?v=2026-12-06u"></script>
+<script src="ai.js?v=2026-12-06u"></script>
+<script src="tracker.js?v=2026-12-06u"></script>
 <script>
 /* The Bobcat guides the setup: waves hello, then cheers you on. */
 const _obRender = obRender;
