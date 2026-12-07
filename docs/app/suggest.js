@@ -250,17 +250,17 @@ function renderLinkedinCard() {
   const info = S.me.linkedin_imported;
   card.innerHTML = `
     <div class="card-head"><h2>Find people to contact</h2></div>
-    <p class="muted" style="margin:0 0 var(--s2)">Add a whole page of people at once. They show up ranked in "Who to contact next".</p>
+    <p class="muted" style="margin:0 0 var(--s2)">Add a whole page of people at once.</p>
     <ol class="li-steps">
-      <li><span class="li-num">1</span><div><b>Open a LinkedIn search.</b> These are built from your setup:
+      <li><span class="li-num">1</span><div><b>Open a LinkedIn search</b>
         <div class="row li-links">${links}
           <a class="btn" href="${LI_ALUMNI_URL}" target="_blank" rel="noopener">NYU Stern alumni page ↗</a>
           <a class="btn" href="${LI_CONNECTIONS_URL}" target="_blank" rel="noopener">My connections ↗</a></div></div></li>
-      <li><span class="li-num">2</span><div><b>Copy the whole page, not the link.</b> Click anywhere on the results, press Cmd+A to select everything, then Cmd+C (Ctrl+A, Ctrl+C on Windows). Copying the web address won't work.</div></li>
-      <li><span class="li-num">3</span><div><b>Paste it all below</b> and click Add everyone. Don't worry about the menus, ads and other clutter that come with it: we pull out just the names, titles, companies and locations and ignore the rest.</div></li>
+      <li><span class="li-num">2</span><div><b>Copy the whole page</b> <span class="li-key">Cmd+A, then Cmd+C</span> <span class="li-why">Not the link. Windows: Ctrl+A, Ctrl+C.</span></div></li>
+      <li><span class="li-num">3</span><div><b>Paste it below</b> <span class="li-why">Messy is fine. We keep only the people.</span></div></li>
     </ol>
     <label for="li-paste" class="sr-only">The copied LinkedIn page</label>
-    <textarea id="li-paste" placeholder="Paste the whole copied page here" style="min-height:96px"></textarea>
+    <textarea id="li-paste" placeholder="Paste the copied page here" style="min-height:96px"></textarea>
     <div class="row" style="margin-top:var(--s2)"><button class="primary" onclick="addFromPaste()">Add everyone</button></div>
     <p id="li-msg" class="msg"></p>
     <p class="muted li-foot">Just looking? <button class="link" onclick="loadSample()">Try 3 sample contacts</button>.
@@ -343,6 +343,7 @@ function renderWho() {
     .who-small li { cursor:default; align-items:center; } .who-small li:hover { transform:none; }
     .who-small button, .who-small .btn { padding:5px 12px; font-size:13px; }
     .li-steps { list-style:none; padding:0; margin:var(--s2) 0 var(--s3); display:grid; gap:var(--s3); }
+    .li-steps li { align-items:center; } .li-steps li:first-child { align-items:flex-start; }
     #find-row { display:grid; gap:var(--s4); margin-bottom:var(--s4); }
     #find-row > .card { margin-bottom:0; min-width:0; }
     @media (min-width:900px) { #find-row { grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:start; } }
@@ -352,6 +353,8 @@ function renderWho() {
     .li-steps li { display:flex; gap:var(--s2); align-items:flex-start; }
     .li-num { flex:0 0 24px; height:24px; border-radius:50%; background:var(--accent-fill); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:600; font-size:13px; }
     .li-steps .li-links { margin:var(--s2) 0 0; }
+    .li-key { display:inline-block; font:600 12px var(--font-mono); padding:2px 8px; margin-left:4px; border:1px solid var(--line); border-radius:6px; background:var(--accent-soft); color:var(--ink); }
+    .li-why { display:block; font-size:13px; color:var(--muted); margin-top:2px; }
     .li-foot { font-size:13px; margin:var(--s3) 0 0; }
     .link { display:inline; padding:0; margin:0; border:0; background:none; font:inherit; font-size:inherit; font-weight:600; color:var(--accent); text-decoration:underline; cursor:pointer; }
     .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
