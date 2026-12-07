@@ -23,6 +23,15 @@ create policy "insert own row" on public.user_data for insert to authenticated w
 create policy "update own row" on public.user_data for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 create policy "delete own row" on public.user_data for delete to authenticated using ((select auth.uid()) = user_id);
 
--- Signed-out visitors get nothing.
-revoke all on public.user_data from anon;
+-- Signed-out visitors get nothing. Signed-in students get only the four row-level actions
+-- (Supabase's defaults also include TRUNCATE, which skips row rules, so we remove everything first).
+revoke all on public.user_data from anon, authenticated;
 grant select, insert, update, delete on public.user_data to authenticated;
+
+-- If "Enable RLS on new tables automatically" was ticked when the project was made, Supabase adds a
+-- helper function that anyone could call through the API. Only the database itself needs it.
+do $$ begin
+  if to_regprocedure('public.rls_auto_enable()') is not null then
+    revoke execute on function public.rls_auto_enable() from public, anon, authenticated;
+  end if;
+end $$;
