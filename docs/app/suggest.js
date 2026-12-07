@@ -194,7 +194,7 @@ async function addFromLink() {
   if (!fullName(c)) c.first_name = "LinkedIn contact";
   S.contacts.push(c); update(); pick(c.id);
   say(p ? `Added <b>${esc(nameOf(c))}</b>${c.position ? `, ${esc(c.position)}` : ""}${c.company ? ` at ${esc(c.company)}` : ""}${c.email ? ", with their work email" : ""}.`
-        : `Added <b>${esc(nameOf(c))}</b> from the link. ${err ? esc(err) + " " : "Apollo didn't have more on them. "}Paste their profile in the Profile tab to fill in the rest.`);
+        : `Added <b>${esc(nameOf(c))}</b> from the link. ${err ? esc(err) + " " : "Apollo.io didn't have more on them. "}Paste their profile in the Profile tab to fill in the rest.`);
 }
 
 /* ---------- Actions ---------- */
@@ -401,7 +401,7 @@ function renderWho() {
   // Add one person by link lives in Everyone.
   const one = document.createElement("div"); one.className = "add-one";
   one.innerHTML = `<label for="li-one">Add one person by their LinkedIn link</label>
-    <p class="muted">On their LinkedIn profile, copy the link from the address bar and paste it here. We fill in their title, company, work email and past jobs (looked up with Apollo).</p>
+    <p class="muted">On their LinkedIn profile, copy the link from the address bar and paste it here. We fill in their title, company, work email and past jobs (looked up with Apollo.io).</p>
     <div class="to-row"><input id="li-one" type="url" placeholder="linkedin.com/in/their-name" onkeydown="if(event.key==='Enter')addFromLink()">
       <button id="li-one-btn" class="primary" onclick="addFromLink()">Add</button></div>
     <p id="li-one-msg" class="msg"></p>`;
