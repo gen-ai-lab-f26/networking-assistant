@@ -237,6 +237,15 @@
 
   /* Toast + confetti */
   #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:40; pointer-events:none; }
+  body.asking #toast { bottom:96px; }
+  #ask-sent { position:fixed; left:0; right:0; margin:0 auto; width:max-content; bottom:24px; z-index:41; display:flex; align-items:center; gap:var(--s2);
+              background:var(--ink); color:var(--bg); padding:8px 8px 8px 20px; border-radius:var(--r-pill); box-shadow:var(--shadow-lift);
+              max-width:calc(100vw - 24px); animation:toast-in 300ms var(--ease); }
+  #ask-sent[hidden] { display:none; }
+  #ask-sent span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+  #ask-sent button { padding:6px 14px; white-space:nowrap; }
+  #ask-sent .ask-x { color:var(--bg); border-color:transparent; padding:6px 10px; }
+  @keyframes toast-in { from { opacity:0; transform:translateY(16px); } }
   .toast { display:flex; align-items:center; gap:var(--s2); background:var(--ink); color:var(--bg); padding:8px 18px 8px 8px; border-radius:var(--r-pill);
            font-weight:600; box-shadow:var(--shadow-lift); animation:toast 2600ms var(--ease) forwards; }
   .toast .bobcat { width:40px; height:40px; }
@@ -433,9 +442,10 @@
     </details>
   </div>
 </div>
+<div id="ask-sent" role="status" hidden></div>
 <div id="toast" aria-live="polite"></div>
 
-<script src="factcheck.js?v=2026-12-07e"></script>
+<script src="factcheck.js?v=2026-12-07i"></script>
 <script>
 /* ============================================================
    Contacts, LinkedIn CSV import, ranking and reminders.
@@ -1065,7 +1075,7 @@ function pick(id) {
 }
 function setTab(t) { detailTab = t; renderDetail(); }
 function setTone(t) { S.me.tone = t; save(); renderDetail(); }
-function update() { save(); render(); }
+function update() { save(); render(); if (document.body.classList.contains("asking")) showAskSent(); }
 
 /* Celebrations: a Bobcat toast, plus confetti for real milestones. */
 function celebrate(msg, big = false) {
@@ -1207,9 +1217,38 @@ function sendVia(app) {
   }[app];
   if (app === "mail") location.href = url; else window.open(url, "_blank", "noopener");
   c.draft = { subject: su, body, at: nowIso() }; save();
-  $("send-msg").innerHTML = `${to ? "" : "No address yet, so add it there. "}Sent it? <button class="primary" onclick="markSent()">Mark as sent</button>`;
+  $("send-msg").textContent = to ? "" : "No address yet, so add it there.";
+  askSent(c);
 }
-function markSent() { const c = current(); if (["new", "drafted"].includes(c.status)) setStatusTo("sent"); else $("send-msg").textContent = "Already marked."; }
+/* After opening the draft in their mail, keep a "Mark sent?" bar at the bottom for 5 minutes,
+   so they can update the status without going to the Tracker. Survives a reload. */
+const ASK_SENT_MS = 5 * 60 * 1000, ASK_SENT_KEY = "na-ask-sent";
+function askSent(c) {
+  if (!["new", "drafted"].includes(c.status)) return hideAskSent();
+  localStorage.setItem(ASK_SENT_KEY, JSON.stringify({ id: c.id, until: Date.now() + ASK_SENT_MS }));
+  showAskSent();
+}
+function showAskSent() {
+  let a; try { a = JSON.parse(localStorage.getItem(ASK_SENT_KEY)); } catch {}
+  const c = a && S.contacts.find(x => x.id === a.id);
+  if (!c || Date.now() >= a.until || !["new", "drafted"].includes(c.status)) return hideAskSent();
+  $("ask-sent").innerHTML = `<span>Sent it to <b>${esc(c.first_name || nameOf(c))}</b>?</span>
+    <button class="primary" onclick="markSent('${c.id}')">Mark sent</button>
+    <button class="ghost ask-x" onclick="hideAskSent()" aria-label="Not yet, hide this">✕</button>`;
+  $("ask-sent").hidden = false; document.body.classList.add("asking");
+  clearTimeout(showAskSent.t); showAskSent.t = setTimeout(hideAskSent, a.until - Date.now());
+}
+function hideAskSent() {
+  localStorage.removeItem(ASK_SENT_KEY); clearTimeout(showAskSent.t);
+  if ($("ask-sent")) { $("ask-sent").hidden = true; $("ask-sent").innerHTML = ""; }
+  document.body.classList.remove("asking");
+}
+function markSent(id) {
+  const c = S.contacts.find(x => x.id === id); hideAskSent(); if (!c) return;
+  if (!["new", "drafted"].includes(c.status)) return celebrate(`${nameOf(c)} is already marked ${label(c.status)}.`);
+  setStatus(c, "sent"); update(); celebrate(`${nameOf(c)}: ${CHEERS.sent[0]}`, true);
+}
+showAskSent();
 
 /* Find email: our server asks Apollo using the LinkedIn link, name and company. Only on a click, saved on the contact. */
 async function findEmail() {
@@ -1378,10 +1417,10 @@ if ("IntersectionObserver" in window) {
   document.querySelectorAll(".reveal").forEach((el, i) => { el.style.transitionDelay = i * 80 + "ms"; io.observe(el); });
 } else document.querySelectorAll(".reveal").forEach(el => el.classList.add("in"));
 </script>
-<script src="onboarding.js?v=2026-12-07e"></script>
-<script src="suggest.js?v=2026-12-07e"></script>
-<script src="ai.js?v=2026-12-07e"></script>
-<script src="tracker.js?v=2026-12-07e"></script>
+<script src="onboarding.js?v=2026-12-07i"></script>
+<script src="suggest.js?v=2026-12-07i"></script>
+<script src="ai.js?v=2026-12-07i"></script>
+<script src="tracker.js?v=2026-12-07i"></script>
 <script>
 /* The Bobcat guides the setup: waves hello, then cheers you on. */
 const _obRender = obRender;
