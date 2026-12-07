@@ -45,7 +45,8 @@ function ago(d, now = new Date()) {
     : d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 /* The rows to show: filter, search, then people who need action first, most recent next. */
-/* by: "any" searches name, company and job title; "first" or "last" match the start of that name only. */
+/* by: "any" searches name, company and job title, most urgent first.
+   "first" or "last" match the start of that name only and sort A to Z by it. */
 function trackerRows(contacts, filter = "all", query = "", now = new Date(), by = "any") {
   const q = query.trim().toLowerCase();
   const hit = c => by === "first" ? (c.first_name || "").toLowerCase().startsWith(q)
@@ -55,7 +56,10 @@ function trackerRows(contacts, filter = "all", query = "", now = new Date(), by 
     .filter(c => filter === "all" ? true : filter === "action" ? needsAction(c, now) : c.status === filter)
     .filter(c => !q || hit(c))
     .map(c => ({ c, act: needsAction(c, now), at: lastActivity(c) }))
-    .sort((a, b) => (b.act - a.act) || ((b.at || 0) - (a.at || 0)))
+    .sort(by === "first" || by === "last"
+      ? (a, b) => { const k = by === "first" ? ["first_name", "last_name"] : ["last_name", "first_name"], cmp = (x, y) => (x || "").localeCompare(y || "", undefined, { sensitivity: "base", numeric: true });
+          return cmp(a.c[k[0]], b.c[k[0]]) || cmp(a.c[k[1]], b.c[k[1]]); }
+      : (a, b) => (b.act - a.act) || ((b.at || 0) - (a.at || 0)))
     .map(r => r.c);
 }
 
@@ -142,8 +146,8 @@ function renderTracker() {
     <div class="card tr-card">
       <div class="tr-chips" role="group" aria-label="Show">${chip("all", "Everyone")}${chip("action", "Needs action")}${STATUSES.map(s => chip(s, label(s))).join("")}</div>
       <div class="tr-find">
-        <label class="tr-by"><span class="sr-only">Search by</span>
-          <select onchange="trackerNameBy=this.value; renderTracker()">${[["any", "Name or company"], ["first", "First name"], ["last", "Last name"]].map(([v, t]) =>
+        <label class="tr-by"><span class="sr-only">Search and sort by</span>
+          <select onchange="trackerNameBy=this.value; renderTracker()">${[["any", "Name or company"], ["first", "Sort by first name"], ["last", "Sort by last name"]].map(([v, t]) =>
             `<option value="${v}"${v === trackerNameBy ? " selected" : ""}>${t}</option>`).join("")}</select></label>
         <input id="tr-search" type="search" placeholder="${trackerNameBy === "first" ? "First name starts with…" : trackerNameBy === "last" ? "Last name starts with…" : "Search name or company"}" aria-label="Search the tracker" value="${esc(trackerQuery)}"
           oninput="trackerQuery=this.value; renderTracker()"></div>
@@ -221,6 +225,10 @@ function renderTracker() {
       trackerRows([ann, lee], "all", "lee", now, "first").length === 1 && trackerRows([ann, lee], "all", "lee", now, "first")[0] === lee
       && trackerRows([ann, lee], "all", "lee", now, "last")[0] === ann && trackerRows([ann, lee], "all", "lee", now, "last").length === 1
       && trackerRows([ann, lee], "all", "lee", now, "any").length === 2, null);
+    const zed = newContact({ first_name: "Zoe", last_name: "Adams" });
+    check("Tracker: First name and Last name sort A to Z by that name",
+      trackerRows([zed, lee, ann], "all", "", now, "first").map(c => c.first_name).join() === "Ann,Lee,Zoe"
+      && trackerRows([zed, lee, ann], "all", "", now, "last").map(c => c.last_name).join() === "Adams,Lee,Park", null);
     const prev = $("tests").textContent.replace(/\n\n\d+ of \d+ checks passed$/, "");
     const lines = prev.split("\n").filter(l => /^(PASS|FAIL)/.test(l)).concat(out);
     $("tests").textContent = prev + "\n" + out.join("\n") + `\n\n${lines.filter(l => l.startsWith("PASS")).length} of ${lines.length} checks passed`;
