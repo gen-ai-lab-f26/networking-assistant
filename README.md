@@ -4,7 +4,7 @@
 
 - **Team:** Maverick Fu, Jia Xie Tang
 - **Product Page:** https://gen-ai-lab-f26.github.io/networking-assistant/
-- **Live app:** https://gen-ai-lab-f26.github.io/networking-assistant/app/ (no sign-up, works in any browser)
+- **Live app:** https://gen-ai-lab-f26.github.io/networking-assistant/app/ (works in any browser with no account; sign in with Google to use it on more than one device)
 
 ## Start here
 
@@ -62,7 +62,7 @@ Pull before you start (`git pull`), commit when something works, and push when y
 
 ## Running it
 
-**The live app** is `docs/app/`, served by GitHub Pages at the link above. Nothing to install: open the link. To work on it, serve the folder locally (`python3 -m http.server 8765 --bind 127.0.0.1 -d docs`, then open http://127.0.0.1:8765/app/) and open `/app/?test` to run its built-in checks. AI drafts and Apollo lookups go through the team's Cloudflare Worker, which holds the keys, so students need no key. Sync is optional: students sign in with Google, and their work is saved in Supabase, one row per student behind database access rules (setup in `supabase/SETUP.md`, table in `supabase/schema.sql`).
+**The live app** is `docs/app/`, served by GitHub Pages at the link above. Nothing to install: open the link. To work on it, serve the folder locally (`python3 -m http.server 8765 --bind 127.0.0.1 -d docs`, then open http://127.0.0.1:8765/app/) and open `/app/?test` to run its built-in checks. AI drafts and Apollo lookups go through the team's Cloudflare Worker, which holds the keys, so students need no key. Sign-in is optional: students sign in with Google (top right), and their work is saved in Supabase, one row per student behind database access rules (setup in `supabase/SETUP.md`, table in `supabase/schema.sql`).
 
 **The earlier local prototype** (`app.py`, `static/index.html`) still runs with Python 3's standard library and is kept for reference:
 
@@ -82,7 +82,7 @@ python3 tests/check.py      # automated checks (no API key needed)
 - **Find email:** Apollo looks up a work email on a click, and says when it isn't sure.
 - **Sending:** opens the draft in Gmail, Outlook or the Mail app; the student sends it and clicks Mark as sent. The app never sends anything.
 - **Tracker and reminders:** status for each contact (new → drafted → sent → replied → chat scheduled → chatted → thanked), notes, custom fields you choose, a thank-you reminder within 24 hours of a chat, and a follow-up reminder after 7 days with no reply.
-- **Your data:** saved in the browser, with optional Google sign-in to sync across devices, and a backup file. See the [privacy page](https://gen-ai-lab-f26.github.io/networking-assistant/privacy/).
+- **Your data:** saved in the browser. Optionally, sign in with Google to keep it in your account and open it on any device, or download a backup file. See the [privacy page](https://gen-ai-lab-f26.github.io/networking-assistant/privacy/).
 
 ### Not built yet
 
