@@ -292,6 +292,7 @@
   .welcome .stage-body { max-width:none; display:flex; align-items:flex-end; justify-content:space-between; gap:var(--s3); flex-wrap:wrap; min-height:102px; }
   .welcome .eyebrow { margin-bottom:var(--s2); }
   .to-row { display:flex; gap:var(--s2); } .to-row input { flex:1; margin:0; }
+  h3.step-h { color:var(--ink); } .ground-h { font-size:13px; font-weight:600; color:var(--muted); margin:0 0 var(--s1); } .ground-h + .ground { margin:0 0 var(--s3); } .panel > h3.step-h:first-child { margin-top:var(--s4); }
   .send-row { flex-wrap:wrap; }
   @media (max-width:600px) { .welcome .row { gap:6px; } .welcome .row button { padding:7px 12px; font-size:13px; } .hero.stage { min-height:0; }
     .stage::after { background:
@@ -439,7 +440,7 @@
 </div>
 <div id="toast" aria-live="polite"></div>
 
-<script src="factcheck.js?v=2026-12-07p"></script>
+<script src="factcheck.js?v=2026-12-07u"></script>
 <script>
 /* ============================================================
    Contacts, LinkedIn CSV import, ranking and reminders.
@@ -1036,16 +1037,18 @@ function renderDetail() {
     <div class="tabs" role="tablist">${tab("draft", "Draft")}${tab("profile", "Profile")}${tab("notes", `Notes${c.notes?.length ? " · " + c.notes.length : ""}`)}</div>
 
     <div class="panel" ${detailTab === "draft" ? "" : "hidden"} role="tabpanel">
-      ${ground.length ? `<h3>Common ground</h3><ul class="ground">${ground.map(([i, t]) => `<li><span aria-hidden="true">${i}</span><span>${t}</span></li>`).join("")}</ul>` : ""}
-      <h3>Pick a tone</h3>
+      <h3 class="step-h">Step 1 · Find their email</h3>
+      <label for="d-to" class="sr-only">To</label>
+      <div class="to-row"><input id="d-to" type="email" value="${esc(c.email)}" placeholder="their@company.com" onchange="setEmail(this.value)">
+        <button id="find-btn" class="${c.email ? "" : "primary"}" onclick="findEmail()">Find email</button></div>
+      <span id="find-msg" class="msg">${c.email ? "" : "We look it up from their LinkedIn link and company. Or type it in if you know it."}</span>
+      <h3 class="step-h">Step 2 · Pick a tone and write</h3>
+      ${ground.length ? `<p class="ground-h">Common ground to mention</p><ul class="ground">${ground.map(([i, t]) => `<li><span aria-hidden="true">${i}</span><span>${t}</span></li>`).join("")}</ul>` : ""}
       <div class="seg" role="group" aria-label="Tone">${Object.keys(TONES).map(t =>
         `<button aria-pressed="${t === tone}" onclick="setTone('${t}')">${t[0].toUpperCase() + t.slice(1)}</button>`).join("")}</div>
       <p class="row" style="margin-top:var(--s4)"><button class="primary big" id="draft-btn" onclick="draft()">✨ Write my email</button> <span id="draft-msg" class="msg"></span></p>
       <p class="muted" style="margin:0;font-size:13px">Free, no account. To write it, we send this contact's profile and your setup to our AI (through OpenRouter). If it's busy, a free AI runs on your computer instead. Prefer ChatGPT? <a href="#" onclick="copyPrompt();return false">Copy the prompt</a>.</p>
-      <label for="d-to">To</label>
-      <div class="to-row"><input id="d-to" type="email" value="${esc(c.email)}" placeholder="their@company.com" onchange="setEmail(this.value)">
-        <button id="find-btn" onclick="findEmail()">Find email</button></div>
-      <span id="find-msg" class="msg"></span>
+      <h3 class="step-h">Step 3 · Check it and send</h3>
       <label for="d-subject">Subject</label><input id="d-subject" data-for="${c.id}" value="${esc(subject)}">
       <label for="d-body">Email</label><textarea id="d-body" data-for="${c.id}" style="min-height:220px" oninput="lastCheck=null; showCheck()" placeholder="Draft with AI, or paste or write your own.">${esc(body)}</textarea>
       <div id="check"></div>
@@ -1440,10 +1443,10 @@ if ("IntersectionObserver" in window) {
   document.querySelectorAll(".reveal").forEach((el, i) => { el.style.transitionDelay = i * 80 + "ms"; io.observe(el); });
 } else document.querySelectorAll(".reveal").forEach(el => el.classList.add("in"));
 </script>
-<script src="onboarding.js?v=2026-12-07p"></script>
-<script src="suggest.js?v=2026-12-07p"></script>
-<script src="ai.js?v=2026-12-07p"></script>
-<script src="tracker.js?v=2026-12-07s"></script>
+<script src="onboarding.js?v=2026-12-07u"></script>
+<script src="suggest.js?v=2026-12-07u"></script>
+<script src="ai.js?v=2026-12-07u"></script>
+<script src="tracker.js?v=2026-12-07u"></script>
 <script src="thermo.js?v=2026-12-07q"></script>
 <script>
 /* The Bobcat guides the setup: waves hello, then cheers you on. */
