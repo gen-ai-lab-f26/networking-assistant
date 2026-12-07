@@ -24,9 +24,9 @@ For NYU students recruiting for internships: keep every networking contact in on
 ## How it works
 
 1. **In:** a LinkedIn profile link, a copied page of LinkedIn search results, or the official connections CSV, plus the student's own background (job goals, resume and an AI-written summary). The student picks which fields to track per contact (for example title, hobby, how we met).
-2. **The AI:** drafts a short personalized cold email from the saved profile. Apollo looks up a work email, title and past jobs when the student clicks. [Not built yet: turning coffee chat notes into suggested field values and a thank-you note.]
+2. **The AI:** drafts a short personalized cold email from the saved profile. Apollo.io looks up a work email, title and past jobs when the student clicks. [Not built yet: turning coffee chat notes into suggested field values and a thank-you note.]
 3. **Code checks:** every name, company, role and school in a draft is checked against the saved profile; anything unsupported is flagged and blocked. Who to contact first is ranked by visible rules (NYU alum, same club, target role).
-4. **A person approves:** the student edits every draft and sends it themselves; the app never sends anything. The student decides whether to trust an Apollo email (we say when Apollo isn't sure).
+4. **A person approves:** the student edits every draft and sends it themselves; the app never sends anything. The student decides whether to trust an Apollo.io email (we say when Apollo.io isn't sure).
 5. **Out:** a ready-to-send draft that opens in Gmail, Outlook or the Mail app, and a tracker where the student marks each email sent and logs each chat, with thank-you and follow-up reminders. Nothing is logged from Gmail or a calendar automatically.
 
 ## Your data
@@ -34,7 +34,7 @@ For NYU students recruiting for internships: keep every networking contact in on
 - **Saved in your browser.** Contacts, notes and your resume text live in this browser. There's no account.
 - **Sync is optional.** If you turn it on, a copy is saved on our server (Cloudflare) under a private random link that only you have, so you can open your work on another device. Anyone with that link can see it, so keep it to yourself. Turn it off any time in Settings.
 - **AI drafts.** When you click Write my email, that contact's profile and your setup go to an AI model (through OpenRouter) to write the draft. Nothing is sent until you click.
-- **Find email and add by link.** These send the person's name, company or LinkedIn link to Apollo to look up their work email, title and past jobs. Only when you click.
+- **Find email and add by link.** These send the person's name, company or LinkedIn link to Apollo.io to look up their work email, title and past jobs. Only when you click.
 - **Sending.** The app never sends email for you. Open draft in Gmail, Outlook or Mail app opens a new email with the draft filled in, and nothing goes out until you press Send there.
 
 ## Evidence
