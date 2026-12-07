@@ -8,7 +8,7 @@
    - Job titles are checked in any case ("managing director").
    - A multi-word name must appear in that order ("Stanley Morgan" is
      not "Morgan Stanley").
-   - Everyday words ("Fellow", "Coffee Chat") pass even when capitalized,
+   - Everyday words ("Fellow", "Coffee Chat", "Zoom", "IB") pass even when capitalized,
      and so do small words ("Your", "With") and words the student allowed.
    ============================================================ */
 const COMMON = new Set(`a about after again all also am an and any are as at be because been before
@@ -37,9 +37,13 @@ opportunities opportunity out outreach path peer perspective perspectives pleasu
 question questions quick reaching recruiting recruitment regards request requests role roles short
 speak story student students summer talk team time today tomorrow touch week
 weeks wishes work working
+minute zoom teams phone virtual ib ibd pe vc m&a s&t er dcm ecm hf
 us ours mine myself yourself ourselves every both either neither between among around across without within upon onto off down since though although whether might must shall cannot can't don't didn't won't isn't wasn't i'd`.split(/\s+/));
 /* Small everyday words ("Your", "With", "About") pass anywhere too. Not "Will", which can be a name. */
 const SMALL_OK = [...COMMON].filter(w => w !== "will");
+/* A flagged word right after one of these ("at Evercore", "joined Lazard", "went to Columbia") is most
+   likely a firm or school, so the student isn't offered "Allow" for it. */
+const NAME_CUE = /\b(at|from|joined|join|joining|with|for|to|into|of|by|in|between)\s*$/i;
 const CONNECTORS = new Set(["of", "and", "&", "the", "de", "for"]);
 const PRONOUN_I = new Set(["i", "i'm", "i've", "i'd", "i'll"]);
 const TOKEN = /[A-Za-z][A-Za-z0-9&'’.\-]*|\d{4}/g;
@@ -124,8 +128,15 @@ function factCheck(draft, profileText = "", background = "", extra = [], okWords
     const content = words.filter(w => !CONNECTORS.has(w.toLowerCase()));
     if (!content.length) continue;
     if (content.length === 1 && !isDigits(content[0]) && isSentenceStart(draft, startOf())) continue;
-    const unsupported = content.filter(w => !allowed.has(norm(w)) && !ok.has(norm(w)) && norm(w) !== "i");
-    if (unsupported.length) { flags.push({ text: words.join(" "), unsupported }); continue; }
+    const unsupported = content.filter(w => !allowed.has(norm(w)) && !ok.has(norm(w)) && norm(w) !== "i")
+      .map(w => w.replace(/[.\-'’]+$/, ""));
+    if (unsupported.length) {
+      // Two or more unknown capitalized words ("Goldman Sachs"), or one right after "at", "joined", "to"…,
+      // read as a name, firm or school: those must be fixed or added to the profile, not allowed.
+      const likelyName = unsupported.length > 1 || NAME_CUE.test(draft.slice(0, startOf()));
+      flags.push({ text: words.join(" "), unsupported, ...(likelyName && { likelyName: true }) });
+      continue;
+    }
     // Every word is known: a name of two or more words must also appear in that order.
     const run = content.map(norm).filter(w => !ok.has(w) && w !== "i");
     if (run.length > 1 && !containsRun(sequence, run)) {
