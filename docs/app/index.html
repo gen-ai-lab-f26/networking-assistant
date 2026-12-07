@@ -440,7 +440,7 @@
 </div>
 <div id="toast" aria-live="polite"></div>
 
-<script src="factcheck.js?v=2026-12-07u"></script>
+<script src="factcheck.js?v=2026-12-07w"></script>
 <script>
 /* ============================================================
    Contacts, LinkedIn CSV import, ranking and reminders.
@@ -733,7 +733,7 @@ async function restoreData() {
 }
 
 /* ============================================================
-   Add one person from their LinkedIn link. Apollo fills in name, title, company,
+   Add one person from their LinkedIn link. Apollo.io fills in name, title, company,
    work email and past jobs; without a match we still save the name from the link.
    ============================================================ */
 function normLi(u) {
@@ -771,7 +771,7 @@ function personFields(p, url) {
   return { ...f, first_name: p.first_name || sf, last_name: last, position: p.title || "", company: p.company || "", email: p.email || "",
     email_status: p.email_status || "",
     profile_text: [p.headline, p.location && `Location: ${p.location}`, jobs.length && `Experience:\n${jobs.join("\n")}`,
-      "(From Apollo, using their LinkedIn link. It may be out of date. Paste their LinkedIn profile here for the full picture.)"].filter(Boolean).join("\n") };
+      "(From Apollo.io, using their LinkedIn link. It may be out of date. Paste their LinkedIn profile here for the full picture.)"].filter(Boolean).join("\n") };
 }
 async function fillFromLink() {
   const say = t => $("n-fill-msg").innerHTML = t, url = normLi($("n-linkedin").value);
@@ -783,7 +783,7 @@ async function fillFromLink() {
   const f = personFields(p, url); $("n-linkedin").value = url;
   [["n-first", "first_name"], ["n-last", "last_name"], ["n-company", "company"], ["n-position", "position"], ["n-email", "email"], ["n-profile", "profile_text"]]
     .forEach(([id, k]) => { if (f[k]) $(id).value = f[k]; });
-  say(p ? "Filled in. Check it, then Save contact." : `${err ? esc(err) + " " : "Apollo didn't have more on them. "}We filled in the name from the link.`);
+  say(p ? "Filled in. Check it, then Save contact." : `${err ? esc(err) + " " : "Apollo.io didn't have more on them. "}We filled in the name from the link.`);
 }
 
 /* ============================================================
@@ -1040,8 +1040,8 @@ function renderDetail() {
       <h3 class="step-h">Step 1 · Find their email</h3>
       <label for="d-to" class="sr-only">To</label>
       <div class="to-row"><input id="d-to" type="email" value="${esc(c.email)}" placeholder="their@company.com" onchange="setEmail(this.value)">
-        <button id="find-btn" class="${c.email ? "" : "primary"}" onclick="findEmail()">Find email</button></div>
-      <span id="find-msg" class="msg">${c.email ? "" : "We look it up from their LinkedIn link and company. Or type it in if you know it."}</span>
+        <button id="find-btn" class="primary" onclick="findEmail()">Find email</button></div>
+      <span id="find-msg" class="msg">${c.email ? "" : "We look it up with Apollo.io from their LinkedIn link and company. Or type it in if you know it."}</span>
       <h3 class="step-h">Step 2 · Pick a tone and write</h3>
       ${ground.length ? `<p class="ground-h">Common ground to mention</p><ul class="ground">${ground.map(([i, t]) => `<li><span aria-hidden="true">${i}</span><span>${t}</span></li>`).join("")}</ul>` : ""}
       <div class="seg" role="group" aria-label="Tone">${Object.keys(TONES).map(t =>
@@ -1284,9 +1284,9 @@ async function findEmail() {
       signal: AbortSignal.timeout(20000) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || `Lookup failed (${r.status})`);
-    if (!d.email) return msg("Apollo doesn't have a work email for them. Try their company's site, or ask on LinkedIn.");
+    if (!d.email) return msg("Apollo.io doesn't have a work email for them. Try their company's site, or ask on LinkedIn.");
     c.email = d.email; c.email_source = "apollo"; c.email_status = d.status || ""; save(); render();
-    msg(d.status === "verified" ? `Found and verified: <b>${esc(d.email)}</b>` : `Found <b>${esc(d.email)}</b>. Apollo isn't fully sure, so double-check it.`);
+    msg(d.status === "verified" ? `Found and verified: <b>${esc(d.email)}</b>` : `Found <b>${esc(d.email)}</b>. Apollo.io isn't fully sure, so double-check it.`);
   } catch (e) { msg(esc(e.message)); }
   finally { if ($("find-btn")) $("find-btn").disabled = false; }
 }
@@ -1443,10 +1443,10 @@ if ("IntersectionObserver" in window) {
   document.querySelectorAll(".reveal").forEach((el, i) => { el.style.transitionDelay = i * 80 + "ms"; io.observe(el); });
 } else document.querySelectorAll(".reveal").forEach(el => el.classList.add("in"));
 </script>
-<script src="onboarding.js?v=2026-12-07u"></script>
-<script src="suggest.js?v=2026-12-07u"></script>
-<script src="ai.js?v=2026-12-07u"></script>
-<script src="tracker.js?v=2026-12-07u"></script>
+<script src="onboarding.js?v=2026-12-07w"></script>
+<script src="suggest.js?v=2026-12-07w"></script>
+<script src="ai.js?v=2026-12-07w"></script>
+<script src="tracker.js?v=2026-12-07w"></script>
 <script src="thermo.js?v=2026-12-07q"></script>
 <script>
 /* The Bobcat guides the setup: waves hello, then cheers you on. */
