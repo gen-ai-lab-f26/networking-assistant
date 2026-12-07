@@ -148,6 +148,9 @@
   .ev-pct:hover:not(:disabled) { text-decoration:underline; transform:none; }
   .ev-why { flex:1 1 100%; font-size:13px; padding:var(--s2) var(--s3); margin-top:var(--s1); border-radius:var(--r-sm); background:var(--card); border:1px solid var(--line); cursor:default; }
   .ev-why .why-tags { margin:var(--s1) 0; } .ev-why .why-help { margin:var(--s1) 0 0; font-size:12px; } .ev-why p { margin:var(--s1) 0 0; }
+  .allow-w { font-size:12px; padding:2px 10px; margin-left:4px; } .allow-note { font-size:12px; margin:var(--s1) 0 0; }
+  .allowed-w { font-size:12px; margin:var(--s2) 0 0; } .allow-x { border:0; background:none; padding:0 0 0 2px; font-size:11px; color:inherit; }
+  .allow-x:hover:not(:disabled) { transform:none; text-decoration:underline; }
   .d-head .ev-why { margin-top:var(--s2); } .d-head button.link[data-why-btn] { font-size:13px; }
   ul.list li > .ev-why { flex:1 1 100%; min-width:0; max-width:100%; white-space:normal; } .ev-why .tag { white-space:normal; }
   .li-acts { display:flex; align-items:center; gap:var(--s2); margin-left:auto; } .li-acts .tag { margin:0; }
@@ -497,7 +500,7 @@
 <div id="toast" aria-live="polite"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
-<script src="factcheck.js?v=2026-12-07w"></script>
+<script src="factcheck.js?v=2026-12-08a"></script>
 <script>
 /* ============================================================
    Contacts, LinkedIn CSV import, ranking and reminders.
@@ -681,8 +684,16 @@ async function callModel(c, me, key, model) {
 }
 function checkDraft(text, c, me) {
   return factCheck(text, profileForCheck(c), [me.name, me.background, (me.clubs || []).join(" "), (me.target_roles || []).join(" "),
-    (me.locations || []).join(" "), me.gpa && "GPA " + me.gpa, me.resume_text, me.about_me].filter(Boolean).join("\n"));
+    (me.locations || []).join(" "), me.gpa && "GPA " + me.gpa, me.resume_text, me.about_me].filter(Boolean).join("\n"), [], me.ok_words || []);
 }
+/* A flagged word the student says is an ordinary word, not a fact: stop flagging it in their drafts. */
+function allowWord(w) {
+  const list = S.me.ok_words || (S.me.ok_words = []);
+  if (!list.some(x => x.toLowerCase() === w.toLowerCase())) list.push(w);
+  save(); recheck();
+}
+function unallowWord(w) { S.me.ok_words = (S.me.ok_words || []).filter(x => x !== w); save(); recheck(); }
+const canAllow = (f, w) => !f.kind && !/^\d+$/.test(w);
 
 /* ============================================================
    Storage: this browser only (localStorage).
@@ -1342,7 +1353,11 @@ function showCheck() {
   box.innerHTML = warn + (lastCheck.ok
     ? `<div class="pass">✓ Every name, company, school, title and year checks out.</div>`
     : `<div class="flags"><b>Can't back these up.</b> Fix or remove them, or add the fact to the profile if it's true:<ul>${
-        lastCheck.flags.map(f => `<li>"${esc(f.text)}" (not found: ${f.unsupported.map(esc).join(", ")})</li>`).join("")}</ul></div>`);
+        (seenAllow => lastCheck.flags.map(f => `<li>"${esc(f.text)}" (not found: ${f.unsupported.map(esc).join(", ")})${f.unsupported.filter(w => canAllow(f, w) && !seenAllow.has(w) && seenAllow.add(w)).map(w =>
+          ` <button class="allow-w" onclick="allowWord(${esc(JSON.stringify(w))})" title="Use this if it's an ordinary word, not a name, firm, school or fact">Allow "${esc(w)}"</button>`).join("")}</li>`).join(""))(new Set())}</ul>
+        <p class="muted allow-note">Allow a word only if it's an ordinary word, not a name or a fact you can't back up.</p></div>`)
+    + ((S.me.ok_words || []).length ? `<p class="muted allowed-w">Words you allowed: ${S.me.ok_words.map(w =>
+        `<span class="tag">${esc(w)} <button class="allow-x" onclick="unallowWord(${esc(JSON.stringify(w))})" aria-label="Stop allowing ${esc(w)}">✕</button></span>`).join(" ")}</p>` : "");
   gate(lastCheck.ok);
 }
 
@@ -1588,6 +1603,14 @@ function runChecks() {
   const pf = personFields({ first_name: "Satya", last_name: "N", title: "CEO", company: "Microsoft", jobs: [{ title: "CEO", org: "Microsoft", start: "2014-02", end: "present" }] },
     "https://www.linkedin.com/in/satya-nadella/");
   check("Add by link keeps the full last name and lists past jobs", pf.last_name === "Nadella" && pf.profile_text.includes("- CEO at Microsoft (2014-02 to present)"), pf);
+  r = factCheck("Subject: Fellow NYU Student, Coffee Chat Request\nHi Alex, as a Fellow NYU Stern student, would you have time for a Quick Call?", PROFILE, BG);
+  check("Everyday words pass even when capitalized (Fellow, Coffee Chat)", r.ok, r.flags);
+  r = factCheck("Subject: Learning About Your Path - With Gratitude\nHi Alex, I'd love to hear about Your path.", PROFILE, BG);
+  check("Small words pass even when capitalized (Your, About, With)", r.ok, r.flags);
+  r = factCheck("Hi Alex, as a Fellow Harvard student, would you have time for a Quick Call?", PROFILE, BG);
+  check("A capitalized school is still checked next to everyday words", !r.ok && r.flags.some(f => f.unsupported.includes("Harvard")), r.flags);
+  r = factCheck("Hi Alex, go Violets!", PROFILE, BG, [], ["Violets"]);
+  check("A word the student allowed passes", r.ok && !factCheck("Hi Alex, go Violets!", PROFILE, BG).ok, r.flags);
   check("Anyone's match % can be broken down", matchBreakdown(newContact({ first_name: "A", last_name: "B", email: "a@b.com" })).includes("Has an email +10"), "");
   check("Add by link finds the last name in a link with no dash", personFields({ first_name: "Satya", last_name: "N" }, "https://www.linkedin.com/in/satyanadella/").last_name === "Nadella"
     && personFields({ first_name: "Ann", last_name: "L" }, "https://www.linkedin.com/in/al123/").last_name === "L.", "");
