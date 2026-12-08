@@ -139,10 +139,12 @@ function factCheck(draft, profileText = "", background = "", extra = [], okWords
     }
     // Every word is known: a name of two or more words must also appear in that order.
     // A possessive ends one name and starts the next: "Goldman Sachs's Technology" is
-    // "Goldman Sachs" + "Technology", each checked on its own.
+    // "Goldman Sachs" + "Technology", each checked on its own. So does a year: "2027 Associate
+    // Consultant" is the year 2027 + "Associate Consultant" (each word is already known).
     const parts = [[]];
     for (const w of content) {
       const n = norm(w);
+      if (isDigits(w)) { parts.push([]); continue; }
       if (!ok.has(n) && n !== "i") parts[parts.length - 1].push(n);
       if (/['’]s?$/.test(w)) parts.push([]);
     }
