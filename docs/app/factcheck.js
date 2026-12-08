@@ -112,9 +112,28 @@ function containsRun(seq, run) {
   for (let i = 0; i + run.length <= seq.length; i++) if (run.every((w, j) => seq[i + j] === w)) return true;
   return false;
 }
+// A job title is often written in another order ("Summer Analyst, Asset Management" for
+// "Asset Management Summer Analyst"). So a run with a title word in it passes if all its words
+// sit close together in the source, in any order. Firm and school names stay strict.
+const TITLE_WORDS = new Set(["summer", "analyst", "associate", "intern", "internship", "manager", "consultant",
+  "director", "vice", "president", "engineer", "officer", "principal", "partner", "fellow", "assistant"]);
+function containsNear(seq, run, slack = 3) {
+  const need = new Set(run), width = run.length + slack;
+  for (let i = 0; i < seq.length; i++) {
+    if (!need.has(seq[i])) continue;
+    const seen = new Set(seq.slice(i, i + width).filter(w => need.has(w)));
+    if (seen.size === need.size) return true;
+  }
+  return false;
+}
+const runOk = (seq, run) => run.length < 2 || containsRun(seq, run)
+  || (run.some(w => TITLE_WORDS.has(w)) && containsNear(seq, run));
 
 function factCheck(draft, profileText = "", background = "", extra = [], okWords = []) {
   const ok = new Set([...ALWAYS_OK, ...EVERYDAY, ...SMALL_OK, ...okWords.map(norm)]);
+  // A whole phrase the student confirmed is true ("Asset Management Summer Analyst").
+  const phraseKey = t => t.toLowerCase().replace(/[’]/g, "'").replace(/[.!?,]+$/, "").replace(/\s+/g, " ").trim();
+  const okPhrases = new Set(okWords.filter(w => /\s/.test(w.trim())).map(phraseKey));
   const [trustedProfile, orders] = splitInstructions(profileText);
   const sources = [trustedProfile, background, ...extra].filter(Boolean);
   const allowed = new Set(tokens(sources.join(" ")).map(t => norm(t.text)));
@@ -127,6 +146,7 @@ function factCheck(draft, profileText = "", background = "", extra = [], okWords
     while (words.length && isSentenceStart(draft, startOf()) && COMMON.has(norm(words[0]))) words = words.slice(1);
     const content = words.filter(w => !CONNECTORS.has(w.toLowerCase()));
     if (!content.length) continue;
+    if (okPhrases.has(phraseKey(words.join(" ")))) continue;
     if (content.length === 1 && !isDigits(content[0]) && isSentenceStart(draft, startOf())) continue;
     const unsupported = content.filter(w => !allowed.has(norm(w)) && !ok.has(norm(w)) && norm(w) !== "i")
       .map(w => w.replace(/[.\-'’]+$/, ""));
@@ -148,7 +168,7 @@ function factCheck(draft, profileText = "", background = "", extra = [], okWords
       if (!ok.has(n) && n !== "i") parts[parts.length - 1].push(n);
       if (/['’]s?$/.test(w)) parts.push([]);
     }
-    if (parts.some(run => run.length > 1 && !containsRun(sequence, run))) {
+    if (!parts.every(run => runOk(sequence, run))) {
       const phrase = words.join(" ").replace(/[.!?]+$/, "");
       flags.push({ text: phrase, unsupported: [`${phrase} (not in this order)`], kind: "order" });
     }
