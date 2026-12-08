@@ -81,14 +81,27 @@ function parseAnyReply(text) {
    the email greets the contact and is signed by the student. */
 function rolesLine(c, me) {
   const to = fullName(c), from = me.name || "[Your name]";
-  return `\n\nYou are writing AS ${from} (the student) TO ${to}. Start with "Hi ${to.split(" ")[0]}," and sign it "${from}". `
+  return `\n\nYou are writing AS ${from} (the student) TO ${to}. Start with "Hi ${to.split(" ")[0]}," and end with "Best," then "${from}". `
     + `Do not ask ${to.split(" ")[0]} for a job; ask for a 15-minute chat about their path. `
-    + `Write the subject in sentence case (capitalize only the first word and names). `
-    + `Reply in this format:\nSubject: <subject>\n\n<email body>`;
+    + `In the subject, capitalize the first word, and write every name exactly as <profile> or <student> writes it (for example "NYU Stern"). `
+    + `Reply with JSON only: {"subject": "...", "body": "..."}`;
+}
+
+/* Fix a name the model typed in odd capitals in the subject ("NyU" -> "NYU"), using how
+   the profile or the student's background writes it. Words in normal case are left alone. */
+function fixSubject(subject, c, me) {
+  const src = [profileForCheck(c), me.name, me.background, (me.clubs || []).join(" ")].filter(Boolean).join(" ");
+  const known = new Map();
+  for (const w of src.match(/[A-Za-z][A-Za-z&.]*/g) || []) if (/[A-Z]/.test(w)) known.set(w.toLowerCase(), w);
+  return String(subject || "").replace(/[A-Za-z][A-Za-z&.]*/g, w => {
+    const normal = w === w.toLowerCase() || w === w.toUpperCase() || w === w[0].toUpperCase() + w.slice(1).toLowerCase();
+    return normal ? w : known.get(w.toLowerCase()) || w;
+  });
 }
 function fixRoles(body, c, me) {
   const first = fullName(c).split(" ")[0], from = me.name || "";
-  let b = body.replace(/^\s*(hi|hello|dear|hey)\b[^\n]*\n/i, `Hi ${first},\n`);
+  let b = body.replace(/^\s*(hi|hello|dear|hey)\b[^\n]*\n/i, `Hi ${first},\n`)
+    .replace(/\n\s*(thank you|thanks)[^\n]{0,30},\s*\n\s*(best,)/i, "\n\n$2");   // one sign-off, not "Thank you," then "Best,"
   if (!/^\s*(hi|hello|dear|hey)\b/i.test(b)) b = `Hi ${first},\n\n` + b.trim();
   if (from) b = b.replace(new RegExp("(\\n\\s*)" + fullName(c).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*$"), "$1" + from);
   return b.trim();
@@ -109,7 +122,7 @@ async function writeEmail(c, me, onStatus) {
   if (SHARED_AI_URL && !store.get(KEY + "-key")) {
     try {
       let [subject, body] = parseAnyReply(await writeShared(SYSTEM_PROMPT, user + rolesLine(c, me), onStatus));
-      if (body) return { subject, body: fixRoles(body, c, me), by: "the app's AI" };
+      if (body) return { subject: fixSubject(subject, c, me), body: fixRoles(body, c, me), by: "the app's AI" };
     } catch (e) { onStatus(`Our AI didn't answer (${e.message}), so we're using the slower free one on your computer…`); }
   }
   const engine = await pickEngine();
@@ -125,7 +138,7 @@ async function writeEmail(c, me, onStatus) {
   let [subject, body] = parseAnyReply(text);
   if (!body) throw new Error("The AI came back empty. Try again.");
   body = fixRoles(body, c, me);
-  return { subject, body, by: engine === "chrome" ? "Chrome's built-in AI" : "a free AI running on your computer" };
+  return { subject: fixSubject(subject, c, me), body, by: engine === "chrome" ? "Chrome's built-in AI" : "a free AI running on your computer" };
 }
 
 if (new URLSearchParams(location.search).has("test")) {
@@ -143,6 +156,10 @@ if (new URLSearchParams(location.search).has("test")) {
   check("A pasted plain reply with a Subject line splits too", su === "Quick question" && bo === "Hi Cathy,\n\nBest,\nGia", [su, bo]); }
   const fc = { first_name: "Alex", last_name: "Rivera" }, fm = { name: "Sam Lee" };
   r = fixRoles("Hi Sam Lee,\n\nWould you have 15 minutes?\n\nBest,\nAlex Rivera", fc, fm);
+  check("A name in odd capitals in the subject is fixed from the profile (NyU -> NYU)",
+    fixSubject("NyU Stern student hoping to chat", { profile_text: "NYU Stern School of Business" }, fm) === "NYU Stern student hoping to chat");
+  check("A draft signed off twice keeps only \"Best,\"",
+    fixRoles("Hi Alex,\n\nWould you have 15 minutes?\n\nThank you,\n\nBest,\nSam Lee", fc, fm) === "Hi Alex,\n\nWould you have 15 minutes?\n\nBest,\nSam Lee");
   check("Free AI draft always greets the contact and is signed by the student", r.startsWith("Hi Alex,") && r.endsWith("Sam Lee") && !r.includes("Rivera"), r);
   const t = $("tests"), m = t.textContent.match(/(\d+) of (\d+) checks passed$/);
   if (m) t.textContent = t.textContent.replace(/\n\n\d+ of \d+ checks passed$/, "") + "\n" + out.join("\n")
