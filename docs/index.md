@@ -53,7 +53,11 @@ Baseline: [doing it by hand, or a plain AI chat]. The full log is in [TEST_LOG.m
 
 ### Outside testers
 
-[What two or three people outside your team did when you handed it over without coaching, and where they got stuck.]
+Three NYU students who are recruiting now (two juniors and a senior) tried it on Dec 6, in person and on their own, with us asking questions only afterward.
+
+- **Investment banking (our first tester).** Got lost after adding people ("didn't know where they went"), thought she had really sent the email, and asked "do I actually have to send this?" That evening we put Find people next to Who to contact next, replaced the status bar with a Tracker page, and made every send button say it only opens a draft.
+- **Consulting, product and data science.** Tested the fixed version. The fact check blocked true words ("oh wow, I couldn't even put if I am CAS"), and he opened the draft before finding the email ("where is the email?"). We numbered the drafting steps with Find email first, said Apollo.io instead of Apollo, and let everyday words like "Fellow" pass. "CAS" is still blocked unless it's in your profile.
+- **Private equity and real estate.** Liked how concise the email was, but couldn't tell what made up the match % for anyone past the top 6, and asked which address it sends from. Now anyone's match % breakdown can be opened.
 
 ### What broke, and what we changed
 
