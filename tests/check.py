@@ -73,6 +73,11 @@ check("Fact check flags a company name with its words swapped", not r["ok"], r["
 r = factcheck.check("Hi Jane, I saw you're an Analyst at Morgan Stanley and went to NYU Stern. "
                     "As a fellow Stern student, would you have 15 minutes?", ATTACK, ME)
 check("Fact check still passes a true draft for that profile", r["ok"], r["flags"])
+GS = "Daniel Ortiz\nVice President, Investment Banking Division (Technology, Media & Telecom) at Goldman Sachs"
+r = factcheck.check("Hi Daniel, I saw you're a Vice President in Goldman Sachs's Technology, Media & Telecom group.", GS, ME)
+check("Fact check passes a firm's group written with a possessive (Goldman Sachs's Technology)", r["ok"], r["flags"])
+r = factcheck.check("Hi Daniel, I saw you're in Sachs Goldman's Technology group.", GS, ME)
+check("Fact check still flags swapped words before a possessive (Sachs Goldman's)", not r["ok"], r["flags"])
 
 # 6. LinkedIn CSV import skips the Notes lines and reads every row.
 with open(os.path.join(HERE, "sample_connections.csv"), encoding="utf-8") as f:
