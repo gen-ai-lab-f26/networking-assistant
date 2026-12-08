@@ -71,9 +71,9 @@ Our fact check let made-up facts through. On Dec 4 we fed the live app hand-writ
 
 ## Our call
 
-**[Ready for real users / Needs another round / Stop here]**
+**Ready for real users, as a pilot.**
 
-[Two or three sentences on why, pointing to your evidence.]
+The core works today: students add contacts, get a short draft whose facts are checked against the saved profile (5 of 6 made-up facts caught, no false alarm on the true draft), and track every email and coffee chat with thank-you and follow-up reminders, with fixes from our three outside testers. It costs about $0.50 a month in AI for 50 students. In the pilot we'll test the two steps that are still manual: attaching the student's resume to the draft automatically, and updating each contact's status from Gmail and Calendar. Both need the student to connect their Google account, since an "open draft" link can't attach a file or see replies.
 
 ## Build log
 
