@@ -79,31 +79,45 @@ function guideWatchHeat() {
 function guideToggle(open) { guideOpen = open; guideRender(); }
 function guideHi() { guideHello = false; guideRender(); }
 
-/* Right after setup, the flame from the setup box flies down to the bottom left,
-   leaving a few sparks behind, then says hello. */
-function guideFly(from) {
-  const box = $("guide");
-  guideHello = true; guideRender();
-  const to = box.querySelector(".guide-flame .bobcat")?.getBoundingClientRect();
-  if (!from || !to || RM || !Element.prototype.animate) return;
-  box.classList.add("arriving");
+/* One flight of the flame from one spot to another, leaving a few sparks behind. */
+function guideFlight(from, to, done) {
   const fly = document.createElement("div");
   fly.className = "guide-flyer"; fly.innerHTML = bobcat("happy");
   Object.assign(fly.style, { left: from.left + "px", top: from.top + "px", width: from.width + "px", height: from.height + "px" });
   document.body.appendChild(fly);
-  const dx = to.left - from.left, dy = to.top - from.top, k = to.width / from.width;
+  const dx = to.left - from.left, dy = to.top - from.top, k = to.width / from.width, up = dy < 0 ? 60 : 90;
   const anim = fly.animate([
     { transform: "translate(0,0) scale(1) rotate(0)" },
-    { transform: `translate(${dx * .35}px, ${dy * .35 - 90}px) scale(1.3) rotate(-14deg)`, offset: .4 },
+    { transform: `translate(${dx * .35}px, ${dy * .35 - up}px) scale(${(1 + k) / 2 * 1.25}) rotate(${dx < 0 ? -14 : 14}deg)`, offset: .4 },
     { transform: `translate(${dx}px, ${dy}px) scale(${k}) rotate(0)` }
-  ], { duration: 1300, easing: "cubic-bezier(.45,0,.3,1)", fill: "forwards" });
+  ], { duration: 1100, easing: "cubic-bezier(.45,0,.3,1)", fill: "forwards" });
   const sparks = setInterval(() => {
     const r = fly.getBoundingClientRect(), e = document.createElement("i");
     e.className = "guide-spark";
     Object.assign(e.style, { left: r.left + r.width / 2 + (Math.random() * 16 - 8) + "px", top: r.top + r.height * .6 + "px" });
     document.body.appendChild(e); setTimeout(() => e.remove(), 700);
   }, 55);
-  anim.onfinish = () => { clearInterval(sparks); fly.remove(); box.classList.remove("arriving"); box.classList.add("landed"); setTimeout(() => box.classList.remove("landed"), 600); };
+  anim.onfinish = () => { clearInterval(sparks); fly.remove(); done(); };
+}
+
+/* Opening setup: the flame leaves its corner and flies into the setup box. */
+function guideFlyIn(from) {
+  const ob = $("ob"), to = document.querySelector("#ob .ob-guide .bobcat")?.getBoundingClientRect();
+  if (!from || !to || !to.width) return;
+  ob.classList.add("ob-arriving");
+  guideFlight(from, to, () => { ob.classList.remove("ob-arriving"); ob.classList.add("ob-landed"); setTimeout(() => ob.classList.remove("ob-landed"), 600); });
+}
+
+/* Closing setup: the flame flies from the setup box back to the bottom left.
+   The first time setup ends, it also says it will stay and help. */
+function guideFly(from, hello) {
+  const box = $("guide");
+  if (hello) guideHello = true;
+  guideRender();
+  const to = box.querySelector(".guide-flame .bobcat")?.getBoundingClientRect();
+  if (!from || !from.width || !to || !to.width || box.hidden || RM || !Element.prototype.animate) return;
+  box.classList.add("arriving");
+  guideFlight(from, to, () => { box.classList.remove("arriving"); box.classList.add("landed"); setTimeout(() => box.classList.remove("landed"), 600); });
 }
 
 function guideRender() {
@@ -206,6 +220,7 @@ function guideIgnite(from, warm) {
     .guide-dots span.done { background:var(--ok); } .guide-dots span.on { background:var(--flame); }
     #guide.arriving .guide-flame { visibility:hidden; } #guide.arriving .guide-card { display:none; }
     #guide.landed .guide-flame { animation:guide-land .5s ease-out; }
+    #ob.ob-arriving .ob-guide .bobcat { visibility:hidden; } #ob.ob-landed .ob-guide .bobcat { animation:guide-land .5s ease-out; }
     .guide-flyer { position:fixed; z-index:60; pointer-events:none; filter:drop-shadow(0 0 16px color-mix(in srgb, var(--flame) 70%, transparent)); }
     .guide-flyer .bobcat { width:100%; height:100%; }
     #guide { --g:var(--heat, 0); }
@@ -251,13 +266,24 @@ function guideIgnite(from, warm) {
     if (!from || isTest) return warmBefore(now);
     requestAnimationFrame(() => guideIgnite(from, () => warmBefore()));   // after the page re-renders
   };
+  // Opening setup from the page: the flame flies from its corner into the setup box.
+  const openBefore = openOnboarding;
+  openOnboarding = function (...args) {
+    const box = $("guide"), wasOpen = !$("ob").hidden;
+    const from = !isTest && !RM && Element.prototype.animate && !wasOpen && box && !box.hidden && box.querySelector(".guide-flame .bobcat")?.getBoundingClientRect();
+    const out = openBefore(...args);
+    guideRender();   // the corner flame has left for the setup box
+    if (from) guideFlyIn(from);
+    return out;
+  };
+  // Closing setup: the flame flies back to its corner (and says hello the first time).
   const close = obClose;
   obClose = function () {
-    // The first time setup ends, the flame flies from the setup box to its corner.
     const hello = !isTest && S.me.onboarded && !S.me.guide_hello;
-    const from = hello && document.querySelector("#ob .ob-guide .bobcat")?.getBoundingClientRect();
+    const from = !isTest && document.querySelector("#ob .ob-guide .bobcat")?.getBoundingClientRect();
     close();
-    if (hello) { S.me.guide_hello = true; update(); guideFly(from); } else guideRender();
+    if (hello) { S.me.guide_hello = true; update(); }
+    guideFly(from, hello);
   };
   guideRender();
 
