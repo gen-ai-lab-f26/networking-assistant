@@ -61,23 +61,26 @@ function obRender() {
   const me = S.me, steps = ["Job goals", "Resume", "About you"];
   const dots = steps.map((s, i) => `<span class="ob-dot ${i === obStep ? "on" : ""}">${i + 1}. ${s}</span>`).join("");
   let body = "";
+  // Step 1 asks one thing at a time: name, then roles, then cities (see obNext).
   if (obStep === 0) body = `
-    <h2>What are you recruiting for?</h2>
-    <label>Your name</label><input id="ob-name" value="${esc(me.name)}" placeholder="First and last name">
-    <label>Roles: pick all that fit</label><div class="chips">${obChips("ob-role", ROLE_OPTIONS, me.target_roles || [])}</div>
-    <label>Other roles or firms (comma separated)</label><input id="ob-role-other" value="${esc(obOthers(ROLE_OPTIONS, me.target_roles || []))}" placeholder="e.g. Restructuring, Evercore">
-    <label>Where do you want to work? Pick all that fit</label><div class="chips">${obChips("ob-loc", LOCATION_OPTIONS, me.locations || [])}</div>
-    <label>Other locations (comma separated)</label><input id="ob-loc-other" value="${esc(obOthers(LOCATION_OPTIONS, me.locations || []))}" placeholder="e.g. Singapore">
-    <p class="muted">Contacts who work in these roles get +2 in "Who to contact next".</p>`;
+    <div class="ob-q" data-beat="0"${obBeat < 0 ? " hidden" : ""}><h2 class="ob-ask">What's your name?</h2>
+      <input id="ob-name" value="${esc(me.name)}" placeholder="First and last name" onkeydown="if(event.key==='Enter'){event.preventDefault();obNext()}"></div>
+    <div class="ob-q" data-beat="1"${obBeat < 1 ? " hidden" : ""}><h2 class="ob-ask" data-ask="roles">What are you recruiting for?</h2>
+      <label>Pick all that fit</label><div class="chips">${obChips("ob-role", ROLE_OPTIONS, me.target_roles || [])}</div>
+      <label>Other roles or firms (comma separated)</label><input id="ob-role-other" value="${esc(obOthers(ROLE_OPTIONS, me.target_roles || []))}" placeholder="e.g. Restructuring, Evercore"></div>
+    <div class="ob-q" data-beat="2"${obBeat < 2 ? " hidden" : ""}><h2 class="ob-ask">Where do you want to work?</h2>
+      <label>Pick all that fit</label><div class="chips">${obChips("ob-loc", LOCATION_OPTIONS, me.locations || [])}</div>
+      <label>Other locations (comma separated)</label><input id="ob-loc-other" value="${esc(obOthers(LOCATION_OPTIONS, me.locations || []))}" placeholder="e.g. Singapore">
+      <p class="muted">Contacts who work in these roles rank higher in "Who to contact next".</p></div>`;
   if (obStep === 1) body = `
-    <h2>Add your resume</h2>
+    <h2 class="ob-ask">Add your resume</h2>
     <p class="muted" style="margin-top:0">We use it so drafts can mention your real experience, school and GPA, and so the fact check accepts them. The file is read in this browser. Only its text is kept, with the rest of your work (and in your account, if you sign in).</p>
     <input type="file" id="ob-file" accept=".pdf,.txt,.md">
     <p id="ob-file-msg" class="msg"></p>
     <label>Resume text (check it, or paste your resume here)</label><textarea id="ob-resume" style="min-height:160px">${esc(me.resume_text)}</textarea>
     <label>GPA (found in your resume, edit if wrong, leave blank to keep it out of drafts)</label><input id="ob-gpa" value="${esc(me.gpa)}" style="max-width:120px">`;
   if (obStep === 2) body = `
-    <h2>Anything we should know about you?</h2>
+    <h2 class="ob-ask">Anything we should know about you?</h2>
     <p class="muted" style="margin-top:0">Go to the AI chat that knows you best (the one you use most). Our prompt asks it to describe you.</p>
     <ol class="ob-how">
       <li><button onclick="obCopy()">Copy prompt</button> <span id="ob-copy-msg" class="msg"></span>
@@ -88,11 +91,70 @@ function obRender() {
     <label>The AI's answer (delete anything that isn't true)</label><textarea id="ob-about" style="min-height:140px" placeholder="Paste what the AI wrote about you" oninput="obAboutCheck()">${esc(me.about_me)}</textarea>
     <p id="ob-about-msg" class="msg"></p>`;
   $("ob-body").innerHTML = `<div class="ob-steps">${dots}</div>${body}`;
-  $("ob-back").hidden = obStep === 0;
-  $("ob-next").textContent = obStep === 2 ? "Done" : "Next";
+  $("ob-back").hidden = obStep === 0 && obBeat === 0;
+  $("ob-next").textContent = obStep === 2 ? "Done" : obStep === 0 && obBeat < 2 ? "Continue" : "Next";
   if (obStep === 1) $("ob-file").onchange = e => obReadFile(e.target.files[0]);
   if (obStep === 2) obAboutCheck();
+  // Animate the newest question once the dialog has finished drawing (the guide bubble is added after this).
+  const fresh = obAnimate; obAnimate = false;
+  setTimeout(() => {
+    const qs = obStep === 0 ? [...document.querySelectorAll("#ob-body .ob-q:not([hidden])")] : [$("ob-body")];
+    qs.forEach((q, i) => obPlay(q, fresh && i === qs.length - 1));
+  });
 }
+
+/* ---------- Typing animation ----------
+   Each question types itself out with a blinking caret, then its answers fade in one by one
+   (chips pop in with a small stagger). Shown once per question; going Back or editing later
+   shows everything at once. Reduced motion: no typing, no fading. */
+let obBeat = 2, obAnimate = false, obRun = 0;
+function obPlay(box, animate) {
+  const h = box.querySelector(".ob-ask"); if (!h) return;
+  if (h.dataset.ask === "roles") {
+    const first = ($("ob-name")?.value || "").trim().split(/\s+/)[0];
+    h.textContent = first ? `Nice to meet you, ${first}! What are you recruiting for?` : "What are you recruiting for?";
+  }
+  let after = [], el = h.nextElementSibling;
+  for (; el; el = el.nextElementSibling) after.push(el);
+  if (!animate || RM) { after.forEach(e => e.classList.remove("ob-wait")); return; }
+  const run = ++obRun, text = h.textContent;
+  after.forEach(e => e.classList.add("ob-wait"));
+  h.textContent = ""; h.classList.add("ob-typing");
+  let i = 0;
+  const tick = () => {
+    if (run !== obRun) return;
+    h.textContent = text.slice(0, ++i);
+    if (i < text.length) return setTimeout(tick, 32);
+    setTimeout(() => {
+      if (run !== obRun) return;
+      h.classList.remove("ob-typing");
+      after.forEach((e, k) => {
+        e.style.transitionDelay = k * 90 + "ms"; e.classList.remove("ob-wait");
+        e.querySelectorAll(".chip").forEach((c, j) => c.style.animationDelay = k * 90 + j * 45 + "ms");
+        e.classList.add("ob-pop");
+      });
+      const input = after.find(e => e.matches("input")) || box.querySelector("input:not([type=checkbox]):not([type=file])");
+      if (box.dataset.beat === "0") input?.focus({ preventScroll: true });
+    }, 250);
+  };
+  tick();
+  box.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+}
+(function obMotionCss() {
+  const css = document.createElement("style");
+  css.textContent = `
+    .ob-ask.ob-typing::after { content:""; display:inline-block; width:2px; height:.9em; margin-left:3px; vertical-align:-2px; background:var(--accent); animation:ob-caret .7s steps(1) infinite; }
+    @keyframes ob-caret { 50% { opacity:0; } }
+    #ob-body .ob-wait { opacity:0; transform:translateY(8px); }
+    #ob-body .ob-pop { transition:opacity .35s ease, transform .35s ease; }
+    #ob-body .ob-pop .chip { animation:ob-chip .35s cubic-bezier(.3,1.4,.5,1) both; }
+    @keyframes ob-chip { from { opacity:0; transform:scale(.7); } }
+    #ob-body .ob-q { margin-bottom:var(--s3); }
+    #ob-body .ob-q:has(~ .ob-q:not([hidden])) { opacity:.6; }
+    #ob-body .ob-q:has(~ .ob-q:not([hidden])) .ob-ask { font-size:18px; }
+    @media (prefers-reduced-motion: reduce) { #ob-body .ob-wait { opacity:1; transform:none; } }`;
+  document.head.appendChild(css);
+})();
 
 /* Save what's on the current step into S.me. */
 function obCollect() {
@@ -160,13 +222,23 @@ async function obCopy() {
 function obNext() {
   if (obStep === 2 && !obAboutCheck()) return;
   obCollect();
-  if (obStep < 2) { obStep++; obRender(); return; }
+  if (obStep === 0 && obBeat < 2) { obBeat++; obAnimate = true; obRender(); return; }   // next question in step 1
+  if (obStep < 2) { obStep++; obAnimate = !OB_STEPS[obStep][2](S.me); obRender(); return; }
   S.me.onboarded = true; obClose();
 }
-function obBack() { obCollect(); obStep = Math.max(0, obStep - 1); obRender(); }
+function obBack() {
+  obCollect();
+  if (obStep === 0 && obBeat > 0) { obBeat--; obRender(); return; }
+  obStep = Math.max(0, obStep - 1); obBeat = 2; obRender();
+}
 function obSkip() { if (obStep === 2 && isOurPrompt($("ob-about").value)) $("ob-about").value = ""; obCollect(); S.me.onboarded = true; obClose(); }
 function obClose() { $("ob").hidden = true; update(); }
-function openOnboarding(step = 0) { obStep = step; $("ob").hidden = false; obRender(); }
+function openOnboarding(step = 0) {
+  // First time through: one question at a time, typed out. Editing later: everything at once.
+  const fresh = !OB_STEPS[step][2](S.me);
+  obStep = step; obBeat = step === 0 && fresh ? 0 : 2; obAnimate = fresh;
+  $("ob").hidden = false; obRender();
+}
 
 /* Short summary shown in About me. */
 function obSummary() {
