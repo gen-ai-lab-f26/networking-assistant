@@ -2,7 +2,7 @@
 
 Keep it to one page. Write it first, then update it when testing changes your mind.
 
-**Product:** Networking Assistant · **Team:** Maverick Fu, Jia Xie Tang · **Product Page:** https://gen-ai-lab-f26.github.io/networking-assistant/
+**Product:** Warmail (formerly Networking Assistant) · **Team:** Maverick Fu, Jia Xie Tang · **Product Page:** https://gen-ai-lab-f26.github.io/networking-assistant/
 
 ## 1. Who is it for?
 
