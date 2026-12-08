@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Networking Assistant</title>
+<title>Warmail</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 128'%3E%3Cpath fill='%23F5A623' d='M32 6C44 22 50 34 46 46C43 55 37 58 32 58S21 55 18 46C14 34 22 26 26 16C28 24 31 26 33 24C35 18 33 12 32 6Z'/%3E%3Cpath fill='%2357068C' d='M16 58H48L44 70H20ZM22 70H42L36 122Q32 126 28 122Z'/%3E%3C/svg%3E">
 <style>
   /* ============================================================
@@ -51,6 +51,12 @@
          border-bottom:1px solid var(--line); }
   .brand { display:flex; align-items:center; gap:var(--s2); text-decoration:none; color:var(--ink); font:700 15px/1.1 var(--font-display); }
   .brand .torch { width:16px; height:32px; }
+  /* Warmail: "Warm" takes the accent color, so it goes from icy blue to amber as the inbox warms up. */
+  .brand-name { display:inline-flex; flex-direction:column; gap:3px; line-height:1; }
+  .brand-name .word { font:700 25px/1 var(--font-display); letter-spacing:-.015em; color:var(--ink); white-space:nowrap; }
+  .brand-name .w { color:var(--accent); transition:color 1s; }
+  .brand-name .cap { font:500 9.5px/1 var(--font-mono); letter-spacing:.09em; text-transform:uppercase; color:var(--muted); white-space:nowrap; }
+  @media (max-width:560px) { .brand-name .word { font-size:21px; } .brand-name .cap { display:none; } }
   .top nav { display:flex; gap:var(--s1); align-items:center; }
   @media (max-width:520px) { .top .hide-sm { display:none; } }
 
@@ -371,7 +377,7 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
-  <a class="brand" href="./" aria-label="Networking Assistant, home"><span id="brand-torch"></span><span>Networking<br>Assistant</span></a>
+  <a class="brand" href="./" aria-label="Warmail, home"><span id="brand-torch"></span><span class="brand-name"><span class="word"><span class="w">Warm</span>ail</span><span class="cap">Cold emails, warmed up</span></span></a>
   <nav aria-label="Main">
     <button class="ghost hide-sm" onclick="openSheet('d-add')">+ Contact</button>
     <button class="ghost" id="theme-btn" onclick="toggleTheme()" aria-label="Switch to dark mode">☾</button>
@@ -692,7 +698,7 @@ function parseReply(text) {
 async function callModel(c, me, key, model) {
   const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
-    headers: { "Authorization": `Bearer ${key}`, "Content-Type": "application/json", "X-Title": "Networking Assistant (class project)" },
+    headers: { "Authorization": `Bearer ${key}`, "Content-Type": "application/json", "X-Title": "Warmail (class project)" },
     body: JSON.stringify({ model, temperature: 0.4, messages: [{ role: "system", content: SYSTEM_PROMPT }, { role: "user", content: buildUserPrompt(c, me) + toneLine(me) }] }),
   });
   const data = await res.json().catch(() => ({}));
@@ -1007,7 +1013,7 @@ addEventListener("keydown", e => { if (e.key === "Escape" && acctOpen) acctClose
 function exportData() {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], { type: "application/json" }));
-  a.download = `networking-assistant-backup-${new Date().toLocaleDateString("en-CA")}.json`;
+  a.download = `warmail-backup-${new Date().toLocaleDateString("en-CA")}.json`;
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 async function restoreData() {
@@ -1015,7 +1021,7 @@ async function restoreData() {
   if (!file) return say("Choose a backup file first.");
   try {
     const d = JSON.parse(await file.text());
-    if (!d || !Array.isArray(d.contacts)) throw new Error("That file isn't a Networking Assistant backup.");
+    if (!d || !Array.isArray(d.contacts)) throw new Error("That file isn't a Warmail backup.");
     if (!confirm(`Replace everything in this browser with this backup (${d.contacts.length} contacts)?`)) return;
     S = { me: { ...DEFAULT_ME, ...d.me }, contacts: d.contacts }; selected = null; update(); say("Restored.");
   } catch (e) { say(e.message.startsWith("That") ? e.message : "Couldn't read that file."); }
@@ -1154,7 +1160,7 @@ function calEvent(c, r) {
   const start = new Date(Math.max(r.due.getTime(), Math.ceil(Date.now() / 3600000) * 3600000));
   return { start, end: new Date(start.getTime() + 15 * 60000),
     title: r.kind === "thank-you" ? `Send ${nameOf(c)} a thank-you` : `Follow up with ${nameOf(c)}`,
-    details: `${r.kind === "thank-you" ? "Thank them for the chat." : "No reply yet to your email. Send a short follow-up."} Open Networking Assistant: ${location.origin + location.pathname}` };
+    details: `${r.kind === "thank-you" ? "Thank them for the chat." : "No reply yet to your email. Send a short follow-up."} Open Warmail: ${location.origin + location.pathname}` };
 }
 const calStamp = d => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 function calGoogle(c, r) {
@@ -1163,8 +1169,8 @@ function calGoogle(c, r) {
 }
 function calIcs(c, r) {
   const e = calEvent(c, r), x = t => t.replace(/[\\;,]/g, m => "\\" + m);
-  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Networking Assistant//EN", "BEGIN:VEVENT",
-    `UID:${c.id}-${r.kind}@networking-assistant`, `DTSTAMP:${calStamp(new Date())}`, `DTSTART:${calStamp(e.start)}`, `DTEND:${calStamp(e.end)}`,
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Warmail//EN", "BEGIN:VEVENT",
+    `UID:${c.id}-${r.kind}@warmail`, `DTSTAMP:${calStamp(new Date())}`, `DTSTART:${calStamp(e.start)}`, `DTEND:${calStamp(e.end)}`,
     `SUMMARY:${x(e.title)}`, `DESCRIPTION:${x(e.details)}`,
     "BEGIN:VALARM", "TRIGGER:-PT0M", "ACTION:DISPLAY", `DESCRIPTION:${x(e.title)}`, "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
 }
@@ -1781,7 +1787,7 @@ if ("IntersectionObserver" in window) {
 <script src="suggest.js?v=2026-12-07w"></script>
 <script src="ai.js?v=2026-12-08a"></script>
 <script src="tracker.js?v=2026-12-07w"></script>
-<script src="feedback.js?v=2026-12-08e"></script>
+<script src="feedback.js?v=2026-12-08f"></script>
 <script src="thermo.js?v=2026-12-07q"></script>
 <script src="sound.js?v=2026-12-08a"></script>
 <script src="guide.js?v=2026-12-08s"></script>
