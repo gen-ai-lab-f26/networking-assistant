@@ -1,4 +1,4 @@
-# Networking Assistant
+# Warmail
 
 <!-- This file is your Product Page. Replace everything in [brackets] with your own words.
      Your page updates about a minute after you commit. Never put an API key here: this page is public. -->
@@ -13,7 +13,7 @@ For NYU students recruiting for internships: keep every networking contact in on
 
 **Today:** They search LinkedIn for alumni, copy names into a spreadsheet (or don't), write each cold email from scratch or get a generic one from ChatGPT, fix the details by hand, forget who replied and when to follow up, and write thank-you notes from memory days later.
 
-**With Networking Assistant:** They import their LinkedIn connections or paste a profile, see who to contact first, and get a short personalized draft with every fact checked against the saved profile. After sending, one click marks the email as sent, coffee chats are logged in the same tracker, and the app shows who needs a thank-you or follow-up and when.
+**With Warmail:** They import their LinkedIn connections or paste a profile, see who to contact first, and get a short personalized draft with every fact checked against the saved profile. After sending, one click marks the email as sent, coffee chats are logged in the same tracker, and the app shows who needs a thank-you or follow-up and when.
 
 ## See it work
 
@@ -43,7 +43,7 @@ Full details: [Privacy](privacy/).
 
 Baseline: [doing it by hand, or a plain AI chat]. The full log is in [TEST_LOG.md](https://github.com/gen-ai-lab-f26/networking-assistant/blob/main/TEST_LOG.md).
 
-| Check | Baseline | Networking Assistant |
+| Check | Baseline | Warmail |
 | --- | --- | --- |
 | [Check 1] | [Pass or fail] | [Pass or fail] |
 | [Check 2] | [Pass or fail] | [Pass or fail] |
