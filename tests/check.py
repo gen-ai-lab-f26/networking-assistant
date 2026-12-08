@@ -81,9 +81,12 @@ check("Fact check still flags swapped words before a possessive (Sachs Goldman's
 r = factcheck.check("Hi Priya, I'm recruiting for summer 2027 Associate Consultant roles.",
                     "Priya Shah\nConsultant at Bain & Company", "Alex Kim, junior. Target roles: Associate Consultant. Summer 2027 internships")
 check("Fact check passes a true year right before a title (2027 Associate Consultant)", r["ok"], r["flags"])
-r = factcheck.check("Hi Priya, I'm recruiting for summer 2027 Consultant Associate roles.",
-                    "Priya Shah\nConsultant at Bain & Company", "Alex Kim, junior. Target roles: Associate Consultant. Summer 2027 internships")
-check("Fact check still flags a swapped title after a year (Consultant Associate)", not r["ok"], r["flags"])
+r = factcheck.check("Hi Priya, I was an Asset Management Analyst.", "Priya Shah\nConsultant at Bain & Company",
+                    "Sam Lee. Analyst at Evercore in New York from 2024 to 2025, covering healthcare clients. Member of the Asset Management Club.")
+check("A title built from words far apart in the resume is still flagged (Asset Management Analyst)", not r["ok"], r["flags"])
+r = factcheck.check("Hi Priya, I was an Asset Management Summer Analyst at DWS Group.", "Priya Shah\nConsultant at Bain & Company",
+                    "Sam Lee. DWS Group, New York. Summer Analyst, Asset Management, May 2025 - Jun 2025")
+check("Fact check passes a true job title written in another order (Summer Analyst, Asset Management)", r["ok"], r["flags"])
 
 # 6. LinkedIn CSV import skips the Notes lines and reads every row.
 with open(os.path.join(HERE, "sample_connections.csv"), encoding="utf-8") as f:
