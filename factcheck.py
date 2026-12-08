@@ -112,6 +112,22 @@ def _contains_run(seq, run):
     return any(seq[i:i + n] == run for i in range(len(seq) - n + 1))
 
 
+# A job title is often written in another order ("Summer Analyst, Asset Management" for
+# "Asset Management Summer Analyst"). So a run with a title word in it passes if all its words
+# sit close together in the source, in any order. Firm and school names stay strict.
+TITLE_WORDS = {"summer", "analyst", "associate", "intern", "internship", "manager", "consultant",
+               "director", "vice", "president", "engineer", "officer", "principal", "partner", "fellow", "assistant"}
+
+
+def _contains_near(seq, run, slack=3):
+    need, width = set(run), len(run) + slack
+    return any(seq[i] in need and need <= set(seq[i:i + width]) for i in range(len(seq)))
+
+
+def _run_ok(seq, run):
+    return len(run) < 2 or _contains_run(seq, run) or (bool(TITLE_WORDS & set(run)) and _contains_near(seq, run))
+
+
 def _is_sentence_start(text, index):
     before = text[:index].rstrip(" \t\"'(")
     return before == "" or before[-1] in ".!?\n:,"
@@ -198,7 +214,7 @@ def check(draft, profile_text="", background="", extra=()):
                 parts[-1].append(_norm(w))
             if re.search(r"['’]s?$", w):
                 parts.append([])
-        if any(len(run) > 1 and not _contains_run(sequence, run) for run in parts):
+        if not all(_run_ok(sequence, run) for run in parts):
             phrase = " ".join(words).rstrip(".!?")
             flags.append({"text": phrase, "unsupported": [f"{phrase} (not in this order)"]})
     # Job titles in any case.
