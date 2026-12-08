@@ -187,9 +187,13 @@ def check(draft, profile_text="", background="", extra=()):
             continue
         # Every word is known: a name of two or more words must also appear in that order.
         # A possessive ends one name and starts the next: "Goldman Sachs's Technology" is
-        # "Goldman Sachs" + "Technology", each checked on its own.
+        # "Goldman Sachs" + "Technology", each checked on its own. So does a year: "2027 Associate
+        # Consultant" is the year 2027 + "Associate Consultant" (each word is already known).
         parts = [[]]
         for w in content:
+            if w.isdigit():
+                parts.append([])
+                continue
             if _norm(w) not in ALWAYS_OK and _norm(w) != "i":
                 parts[-1].append(_norm(w))
             if re.search(r"['’]s?$", w):
