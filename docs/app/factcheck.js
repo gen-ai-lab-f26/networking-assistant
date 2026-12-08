@@ -108,6 +108,15 @@ function splitInstructions(text) {
   }
   return [trusted.join("\n"), orders.map(o => o.trim()).filter(Boolean)];
 }
+// Initials of a name in the source count as known: "New York University" backs "NYU".
+function initialsOf(text) {
+  const out = new Set();
+  for (const m of text.matchAll(/[A-Z][A-Za-z.'’]*(?:\s+(?:of|and|&|the|for|de)?\s*[A-Z][A-Za-z.'’]*)+/g)) {
+    const caps = m[0].split(/\s+/).filter(w => /^[A-Z]/.test(w));
+    if (caps.length >= 2) out.add(caps.map(w => w[0]).join("").toLowerCase());
+  }
+  return out;
+}
 function containsRun(seq, run) {
   for (let i = 0; i + run.length <= seq.length; i++) if (run.every((w, j) => seq[i + j] === w)) return true;
   return false;
@@ -137,6 +146,8 @@ function factCheck(draft, profileText = "", background = "", extra = [], okWords
   const [trustedProfile, orders] = splitInstructions(profileText);
   const sources = [trustedProfile, background, ...extra].filter(Boolean);
   const allowed = new Set(tokens(sources.join(" ")).map(t => norm(t.text)));
+  const acronyms = new Set([...initialsOf(sources.join("\n"))].filter(a => !allowed.has(a)));
+  for (const a of acronyms) allowed.add(a);
   const sequence = tokens(sources.join("\n")).map(t => norm(t.text)).filter(w => !CONNECTORS.has(w));
   const trustedLower = sources.join("\n").toLowerCase();
   const flags = [];
@@ -160,11 +171,12 @@ function factCheck(draft, profileText = "", background = "", extra = [], okWords
     // Every word is known: a name of two or more words must also appear in that order.
     // A possessive ends one name and starts the next: "Goldman Sachs's Technology" is
     // "Goldman Sachs" + "Technology", each checked on its own. So does a year: "2027 Associate
-    // Consultant" is the year 2027 + "Associate Consultant" (each word is already known).
+    // Consultant" is the year 2027 + "Associate Consultant" (each word is already known). So does
+    // an acronym known only as initials: "NYU Stern" is "NYU" + "Stern".
     const parts = [[]];
     for (const w of content) {
       const n = norm(w);
-      if (isDigits(w)) { parts.push([]); continue; }
+      if (isDigits(w) || acronyms.has(n)) { parts.push([]); continue; }
       if (!ok.has(n) && n !== "i") parts[parts.length - 1].push(n);
       if (/['’]s?$/.test(w)) parts.push([]);
     }
