@@ -14,13 +14,13 @@ const FEEDBACK_FORM = "https://docs.google.com/forms/d/e/1FAIpQLSf7RS0k0zNfYkhpF
 const FEEDBACK_FIELD = "entry.1774730429";
 
 // Opens a new Gmail message to this address in a new tab.
-const gmailTo = email => `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}&su=${encodeURIComponent("About Networking Assistant")}`;
+const gmailTo = email => `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}&su=${encodeURIComponent("About Warmail")}`;
 function teamInitials(name) {
   return name.replace(/\[.*?\]/g, "").trim().split(/\s+/).filter(Boolean).map(w => w[0]).join("").slice(0, 2).toUpperCase() || "?";
 }
 function feedbackBody() {
   const msg = $("fb-msg").value.trim();
-  return `${msg}\n\n—\nSent from Networking Assistant (${location.origin + location.pathname}), screen ${innerWidth}×${innerHeight}`;
+  return `${msg}\n\n—\nSent from Warmail (${location.origin + location.pathname}), screen ${innerWidth}×${innerHeight}`;
 }
 function openFeedback() {
   feedbackReturn = document.activeElement;
