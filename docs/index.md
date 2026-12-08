@@ -93,6 +93,8 @@ Next: let "CAS" and other school short forms pass the fact check, say which emai
 
 ## Who did what
 
-[Name: what they owned. One line each.]
+**Maverick Fu:** the ChatGPT baseline, the Warmail name, the fact check fix (2 → 5 of 6 made-up facts caught), the setup flow, match % ranking, LinkedIn export import, the cold-to-warm theme and animations, onboarding guide and first page, and the Demo Day deck; with Jia, the idea, UI design, outside testing, INTENT, TEST_LOG and this page.
+
+**Jia Xie Tang:** the Warmail design and sound effects, the first working version, the server and sign-in (Cloudflare Worker, Apollo.io lookup, Supabase with Google), pasting LinkedIn pages, the Tracker, Mark sent and calendar links, the fact check's Allow button, feedback, privacy and cost measurement; with Maverick, the idea, UI design, outside testing, INTENT, TEST_LOG and this page.
 
 Models and tools used: DeepSeek V4.1 Flash through OpenRouter (email drafts); Chrome's built-in AI (Gemini Nano) and Qwen2.5 1.5B running in the browser with WebLLM (free backups when our server can't answer); Apollo.io (work emails, titles and past jobs); Cloudflare Workers (our server, which holds the keys); Supabase with Google sign-in (saved work); GitHub Pages (hosting); Google Forms (feedback); Claude Code (coding agent).
