@@ -1,4 +1,4 @@
-# Networking Assistant
+# Warmail (formerly Networking Assistant)
 
 > **One line:** For Stern students recruiting for internships: keep every networking contact in one place, write accurate personal cold emails in minutes, and never miss a thank-you or follow-up.
 
