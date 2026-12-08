@@ -1396,9 +1396,10 @@ function showCheck() {
     ? `<div class="pass">✓ Every name, company, school, title and year checks out.</div>`
     : `<div class="flags"><b>Can't back these up.</b> Fix or remove them, or add the fact to the profile if it's true:<ul>${
         (seenAllow => lastCheck.flags.map(f => `<li>"${esc(f.text)}" (not found: ${f.unsupported.map(esc).join(", ")})${f.unsupported.filter(w => canAllow(f, w) && !seenAllow.has(w) && seenAllow.add(w)).map(w =>
-          ` <button class="allow-w" onclick="allowWord(${esc(JSON.stringify(w))})" title="Use this if it's an ordinary word, not a name, firm, school or fact">Allow "${esc(w)}"</button>`).join("")}</li>`).join(""))(new Set())}</ul>
+          ` <button class="allow-w" onclick="allowWord(${esc(JSON.stringify(w))})" title="Use this if it's an ordinary word, not a name, firm, school or fact">Allow "${esc(w)}"</button>`).join("")}${
+          f.kind === "order" ? ` <button class="allow-w" onclick="allowWord(${esc(JSON.stringify(f.text))})" title="Every word is in your profile, just in another order. Use this if the phrase is true.">It's true: allow</button>` : ""}</li>`).join(""))(new Set())}</ul>
         <p class="muted allow-note">Allow a word only if it's an ordinary word, not a name or a fact you can't back up.</p></div>`)
-    + ((S.me.ok_words || []).length ? `<p class="muted allowed-w">Words you allowed: ${S.me.ok_words.map(w =>
+    + ((S.me.ok_words || []).length ? `<p class="muted allowed-w">Words and phrases you allowed: ${S.me.ok_words.map(w =>
         `<span class="tag">${esc(w)} <button class="allow-x" onclick="unallowWord(${esc(JSON.stringify(w))})" aria-label="Stop allowing ${esc(w)}">✕</button></span>`).join(" ")}</p>` : "");
   gate(lastCheck.ok);
 }
@@ -1648,8 +1649,14 @@ function runChecks() {
   const BAIN = "Priya Shah\nConsultant at Bain & Company", AK = "Alex Kim, junior. Target roles: Associate Consultant. Summer 2027 internships";
   r = factCheck("Hi Priya, I'm recruiting for summer 2027 Associate Consultant roles.", BAIN, AK);
   check("Fact check passes a true year right before a title (2027 Associate Consultant)", r.ok, r.flags);
-  r = factCheck("Hi Priya, I'm recruiting for summer 2027 Consultant Associate roles.", BAIN, AK);
-  check("Fact check still flags a swapped title after a year (Consultant Associate)", !r.ok, r.flags);
+  r = factCheck("Hi Priya, I was an Asset Management Analyst.", BAIN, "Sam Lee. Analyst at Evercore in New York from 2024 to 2025, covering healthcare clients. Member of the Asset Management Club.");
+  check("A title built from words far apart in the resume is still flagged (Asset Management Analyst)", !r.ok, r.flags);
+  r = factCheck("Hi Priya, I was an Asset Management Summer Analyst at DWS Group.", BAIN, "Sam Lee. DWS Group, New York. Summer Analyst, Asset Management, May 2025 - Jun 2025");
+  check("Fact check passes a true job title written in another order (Summer Analyst, Asset Management)", r.ok, r.flags);
+  r = factCheck("Hi Jane, I loved reading about your time at Stanley Morgan.", "Jane Lee\nAnalyst at Morgan Stanley", ME, [], ["Asset Management Summer Analyst"]);
+  check("Allowing one phrase doesn't let a different swapped name through (Stanley Morgan)", !r.ok, r.flags);
+  r = factCheck("Hi Jane, I loved reading about your time at Stanley Morgan.", "Jane Lee\nAnalyst at Morgan Stanley", ME, [], ["Stanley Morgan"]);
+  check("A phrase the student confirmed with \"It's true\" passes", r.ok, r.flags);
   const csv = 'Notes:\n"Made-up sample in LinkedIn\'s Connections.csv format."\n\nFirst Name,Last Name,URL,Email Address,Company,Position,Connected On\nAlex,Rivera,https://www.linkedin.com/in/sample-alex-rivera,,Goldman Sachs,Investment Banking Analyst,12 Oct 2026\nPriya,Shah,https://www.linkedin.com/in/sample-priya-shah,priya.shah@example.com,McKinsey & Company,Business Analyst,03 Sep 2026\nJordan,Lee,https://www.linkedin.com/in/sample-jordan-lee,,Google,Product Manager,21 Aug 2026\n';
   const imported = parseLinkedinCsv(csv);
   check("LinkedIn CSV import reads 3 contacts", imported.length === 3, imported.length);
