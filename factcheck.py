@@ -96,6 +96,19 @@ def _norm(word):
     return w.strip(".-'")
 
 
+_NAME_RUN = re.compile(r"[A-Z][A-Za-z.'’]*(?:\s+(?:of|and|&|the|for|de)?\s*[A-Z][A-Za-z.'’]*)+")
+
+
+def _initials(text):
+    """Initials of a name in the source count as known: "New York University" backs "NYU"."""
+    out = set()
+    for m in _NAME_RUN.finditer(text):
+        caps = [w for w in m.group(0).split() if w[:1].isupper()]
+        if len(caps) >= 2:
+            out.add("".join(w[0] for w in caps).lower())
+    return out
+
+
 def _allowed_words(sources):
     text = " ".join(s for s in sources if s)
     return {_norm(t) for t in TOKEN.findall(text)}
@@ -177,7 +190,9 @@ def check(draft, profile_text="", background="", extra=()):
     """
     profile_text, orders = split_instructions(profile_text)
     sources = [profile_text, background, *extra]
-    allowed = _allowed_words(sources)
+    plain = _allowed_words(sources)
+    acronyms = _initials("\n".join(s for s in sources if s)) - plain
+    allowed = plain | acronyms
     sequence = _allowed_sequence(sources)
     trusted_lower = "\n".join(s for s in sources if s).lower()
     flags = []
@@ -204,10 +219,11 @@ def check(draft, profile_text="", background="", extra=()):
         # Every word is known: a name of two or more words must also appear in that order.
         # A possessive ends one name and starts the next: "Goldman Sachs's Technology" is
         # "Goldman Sachs" + "Technology", each checked on its own. So does a year: "2027 Associate
-        # Consultant" is the year 2027 + "Associate Consultant" (each word is already known).
+        # Consultant" is the year 2027 + "Associate Consultant" (each word is already known). So does
+        # an acronym known only as initials: "NYU Stern" is "NYU" + "Stern".
         parts = [[]]
         for w in content:
-            if w.isdigit():
+            if w.isdigit() or _norm(w) in acronyms:
                 parts.append([])
                 continue
             if _norm(w) not in ALWAYS_OK and _norm(w) != "i":
