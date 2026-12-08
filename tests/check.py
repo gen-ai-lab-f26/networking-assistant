@@ -95,6 +95,14 @@ check("LinkedIn CSV import reads 3 contacts", len(imported) == 3, len(imported))
 check("LinkedIn CSV import keeps company and position",
       imported[1]["company"] == "McKinsey & Company" and imported[1]["position"] == "Business Analyst")
 
+# Initials of a name in the profile count: "New York University" backs "NYU".
+FULL = "Kate Moss\nEducation: New York University, Leonard N. Stern School of Business, BS Finance"
+FULL_ME = "Sam Lee, junior at New York University, Leonard N. Stern School of Business"
+r = factcheck.check("Hi Kate, I'm Sam Lee, a junior at NYU Stern. Would you have 15 minutes for a call?", FULL, FULL_ME)
+check("\"NYU Stern\" passes when the profile writes the school's full name", r["ok"], r)
+r = factcheck.check("Hi Kate, I'm Sam Lee, a junior at NYU Stern and a member of the UCLA Finance Club.", FULL, FULL_ME)
+check("An acronym that isn't the initials of anything in the profile is still flagged", not r["ok"], r)
+
 # 7. Importing the same file twice doesn't duplicate anyone.
 merged, added = contacts.merge_imported(imported, contacts.parse_linkedin_csv(open(os.path.join(HERE, "sample_connections.csv")).read()))
 check("Re-importing the same CSV adds nobody", added == 0 and len(merged) == 3, added)
