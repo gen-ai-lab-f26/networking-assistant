@@ -186,8 +186,15 @@ def check(draft, profile_text="", background="", extra=()):
             flags.append({"text": " ".join(words), "unsupported": unsupported})
             continue
         # Every word is known: a name of two or more words must also appear in that order.
-        run = [_norm(w) for w in content if _norm(w) not in ALWAYS_OK and _norm(w) != "i"]
-        if len(run) > 1 and not _contains_run(sequence, run):
+        # A possessive ends one name and starts the next: "Goldman Sachs's Technology" is
+        # "Goldman Sachs" + "Technology", each checked on its own.
+        parts = [[]]
+        for w in content:
+            if _norm(w) not in ALWAYS_OK and _norm(w) != "i":
+                parts[-1].append(_norm(w))
+            if re.search(r"['’]s?$", w):
+                parts.append([])
+        if any(len(run) > 1 and not _contains_run(sequence, run) for run in parts):
             phrase = " ".join(words).rstrip(".!?")
             flags.append({"text": phrase, "unsupported": [f"{phrase} (not in this order)"]})
     # Job titles in any case.
