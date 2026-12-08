@@ -79,7 +79,7 @@ We merged two ideas into one product: Maverick's networking assistant (contact t
 
 ### Build studio · December 1
 
-[What changed, and what your outside testers found.]
+Over Nov 24–30 we turned the idea into a plan. We merged our two proposals in INTENT.md: Apollo.io looks up a person's work email, title and past jobs; each student picks custom fields to track per contact; and emails and coffee chats are logged by hand for now, with automatic Gmail and Calendar logging set aside. We filled in this Product Page from INTENT.md and planned the baseline and five checks in TEST_LOG.md, including one meant to break the fact check with a profile that tries to give the AI orders. No outside testers yet: there was no app to hand over until it went online on Dec 4.
 
 ### Final demo · December 8
 
