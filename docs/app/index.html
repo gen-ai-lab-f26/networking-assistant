@@ -670,6 +670,19 @@ function buildUserPrompt(c, me) {
     me.about_me && "About me (written by the student's own AI chat):\n" + me.about_me.slice(0, 3000)].filter(Boolean).join("\n");
   return `Write a cold email to this person.\n\n<profile>\n${profile}\n</profile>\n\n<student>\n${student}\n</student>`;
 }
+/* Pasting a whole AI reply into Subject or Email: split it into the two boxes and tidy it
+   (JSON with \n in it, a "Subject:" line, ``` fences). Plain text pastes normally. */
+function pasteReply(e) {
+  const t = (e.clipboardData || window.clipboardData)?.getData("text") || "";
+  if (!/^\s*(```|\{\s*"subject"|\**subject\**\s*:)/i.test(t)) return;
+  const [subject, body] = parseAnyReply(t);
+  if (!body) return;
+  e.preventDefault();
+  if (subject) $("d-subject").value = subject;
+  $("d-body").value = body;
+  lastCheck = null; showCheck();
+  $("draft-msg").textContent = subject ? "Pasted. We put the subject in its own box." : "Pasted.";
+}
 function parseReply(text) {
   try {
     const j = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
@@ -1332,8 +1345,8 @@ function renderDetail() {
       <p class="row" style="margin-top:var(--s4)"><button class="primary big" id="draft-btn" onclick="draft()">✨ Write my email</button> <span id="draft-msg" class="msg"></span></p>
       <p class="muted" style="margin:0;font-size:13px">Free, no account. To write it, we send this contact's profile and your setup to our AI (through OpenRouter). If it's busy, a free AI runs on your computer instead. Prefer ChatGPT? <a href="#" onclick="copyPrompt();return false">Copy the prompt</a>.</p>
       <h3 class="step-h">Step 3 · Check it and send</h3>
-      <label for="d-subject">Subject</label><input id="d-subject" data-for="${c.id}" value="${esc(subject)}">
-      <label for="d-body">Email</label><textarea id="d-body" data-for="${c.id}" style="min-height:220px" oninput="lastCheck=null; showCheck()" placeholder="Draft with AI, or paste or write your own.">${esc(body)}</textarea>
+      <label for="d-subject">Subject</label><input id="d-subject" data-for="${c.id}" value="${esc(subject)}" onpaste="pasteReply(event)">
+      <label for="d-body">Email</label><textarea id="d-body" data-for="${c.id}" style="min-height:220px" oninput="lastCheck=null; showCheck()" onpaste="pasteReply(event)" placeholder="Draft with AI, or paste or write your own.">${esc(body)}</textarea>
       <div id="check"></div>
       <p class="row send-row"><button onclick="recheck()">Check facts</button>
         <button class="primary send" onclick="sendVia('gmail')" disabled>Open draft in Gmail</button>
@@ -1508,9 +1521,11 @@ async function draft() {
   } catch (e) { say(e.message, false); }
   finally { if ($("draft-btn")) $("draft-btn").disabled = false; }
 }
+/* For a person pasting into ChatGPT: ask for a plain email (subject line, then the email), not the JSON our own server uses. */
+const CHAT_REPLY = "Reply with the email only, in this format and nothing else:\nSubject: (the subject line)\n\n(the email)";
 async function copyPrompt() {
-  const text = SYSTEM_PROMPT + "\n\n" + buildUserPrompt(current(), S.me) + toneLine(S.me);
-  try { await navigator.clipboard.writeText(text); $("draft-msg").textContent = "Copied. Paste into any AI chat, then paste the email below."; }
+  const text = SYSTEM_PROMPT.replace(/Reply with JSON only:.*$/, CHAT_REPLY) + "\n\n" + buildUserPrompt(current(), S.me) + toneLine(S.me);
+  try { await navigator.clipboard.writeText(text); $("draft-msg").textContent = "Copied. Paste it into ChatGPT (or any AI chat), then paste its whole reply into the Email box below. We'll put the subject in its own box."; }
   catch { $("draft-msg").textContent = "Couldn't copy. Your browser blocked the clipboard."; }
 }
 function recheck() {
@@ -1641,6 +1656,7 @@ function runChecks() {
   check("Anyone's match % can be broken down", matchBreakdown(newContact({ first_name: "A", last_name: "B", email: "a@b.com" })).includes("Has an email +10"), "");
   check("Add by link finds the last name in a link with no dash", personFields({ first_name: "Satya", last_name: "N" }, "https://www.linkedin.com/in/satyanadella/").last_name === "Nadella"
     && personFields({ first_name: "Ann", last_name: "L" }, "https://www.linkedin.com/in/al123/").last_name === "L.", "");
+  check("The copied prompt asks ChatGPT for a plain email, not JSON", !/JSON/.test(SYSTEM_PROMPT.replace(/Reply with JSON only:.*$/, CHAT_REPLY)) && /Subject:/.test(CHAT_REPLY), "");
   check("Sync codes come from a pasted link", codeFrom("https://x/app/#sync=" + "ab".repeat(16)) === "ab".repeat(16) && codeFrom("nope") === "", "");
   const realLi = liHref({ first_name: "Sam", last_name: "Park", company: "UBS", linkedin_url: "https://www.linkedin.com/in/sam-park" });
   const noLi = liHref({ first_name: "Sam", last_name: "Park", company: "UBS", linkedin_url: "" });
@@ -1763,7 +1779,7 @@ if ("IntersectionObserver" in window) {
 </script>
 <script src="onboarding.js?v=2026-12-08m"></script>
 <script src="suggest.js?v=2026-12-07w"></script>
-<script src="ai.js?v=2026-12-07w"></script>
+<script src="ai.js?v=2026-12-08a"></script>
 <script src="tracker.js?v=2026-12-07w"></script>
 <script src="feedback.js?v=2026-12-08e"></script>
 <script src="thermo.js?v=2026-12-07q"></script>
