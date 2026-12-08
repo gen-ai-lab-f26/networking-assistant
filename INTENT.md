@@ -6,7 +6,7 @@ Keep it to one page. Write it first, then update it when testing changes your mi
 
 ## 1. Who is it for?
 
-- **The person:** A Stern sophomore recruiting right now for a summer 2027 internship in banking, consulting or tech. They send 10-30 cold emails a week, have several coffee chats, and track it all in a messy spreadsheet or in their head. First testers: 4-5 friends and classmates who are recruiting now: [names].
+- **The person:** A Stern student recruiting right now for a banking or consulting internship, who networks their way in. They send 10-30 cold emails a week, have several coffee chats, and track it all in a messy spreadsheet or in their head. First testers: three NYU students who are recruiting now (two Stern juniors and a senior), on Dec 6; see TEST_LOG section 3.
 - **How you'll reach them to test:** We already know them. Each one uses the prototype for about 15 minutes, in person, on a real person they want to contact. We watch and don't coach.
 
 ## 2. Their workflow today, and with your product
@@ -39,9 +39,9 @@ The AI only drafts. The student reviews and edits every draft, and fixes or remo
 
 ## 7. Your first 50 users
 
-1. 4-5 recruiting friends and classmates as uncoached testers (week of Dec 1).
-2. Stern finance, consulting and tech club group chats.
-3. A short demo post in Stern sophomore recruiting chats.
+1. Our 3 uncoached outside testers (Dec 6), all NYU students recruiting now.
+2. Stern finance and consulting club group chats.
+3. A short demo post in Stern recruiting group chats.
 4. Each tester invites 3 friends who are recruiting.
 
 ## 8. Not building (yet)
