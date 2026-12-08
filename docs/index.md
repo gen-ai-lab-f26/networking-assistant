@@ -17,9 +17,9 @@ For NYU students recruiting for internships: keep every networking contact in on
 
 ## See it work
 
-![Replace demo.png with a screenshot or GIF of your product running on a real case](demo.png)
+![Warmail drafting an email to a real NYU Stern alum: match % on the left, a draft that passed the fact check on the right (contact names blurred)](demo.png)
 
-[Watch our 90-second demo video]([add the link before December 8])
+[Watch our 90-second demo video](https://gen-ai-lab-f26.github.io/networking-assistant/demo.mp4) (79 seconds, no sound)
 
 ## How it works
 
