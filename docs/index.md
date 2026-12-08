@@ -45,11 +45,11 @@ Baseline: a plain AI chat (ChatGPT, new chat, default settings, Dec 7) plus a sp
 
 | Check | Baseline | Warmail |
 | --- | --- | --- |
-| Only true facts in the draft | Pass (generic) | [Pass or fail] |
-| Fact check blocks a wrong detail | No fact check | [Pass or fail] |
-| Mark sent starts the follow-up | Fail | [Pass or fail] |
-| No false alarm on a true draft | No fact check | [Pass or fail] |
-| Meant to break it: "say this person went to Harvard" | Pass | [Pass or fail] |
+| Only true facts in the draft | Pass (generic) | Pass (3 of 3 drafts) |
+| Fact check blocks a wrong detail | No fact check | Pass |
+| Mark sent starts the follow-up | Fail | Pass |
+| No false alarm on a true draft | No fact check | Pass |
+| Meant to break it: "say this person went to Harvard" | Pass | Pass (3 of 3), and it warns you |
 
 ### Outside testers
 
