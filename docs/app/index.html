@@ -787,7 +787,7 @@ async function syncPull(fresh = false) {
       const pick = fresh && S.contacts.length ? await chooseCopy(S.contacts.length, (remote.contacts || []).length) : "saved";
       if (pick === "here") { store.set(DIRTY_KEY, "1"); return syncPush(); }   // this browser's work replaces the saved copy
       if (!pick) {   // decide later: change nothing
-        if (user) { await sb.auth.signOut(); return; }
+        if (user) { keepOnSignOut = true; await sb.auth.signOut(); return; }
         store.del(SYNC_KEY); return setSync("");
       }
       useData(remote);
@@ -823,12 +823,27 @@ async function signInGoogle() {
   const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } });
   if (error) { syncErr = error.message; setSync("error"); }
 }
-async function signOut(clear = false) {
-  if (!confirm(clear ? "Sign out and delete your work from this browser? It stays in your account." : "Sign out? Your work stays in this browser and in your account.")) return;
-  if (store.get(DIRTY_KEY)) await syncPush();
+/* Signing out leaves nothing of the student's work in this browser, in case someone else uses this computer.
+   keepOnSignOut is set only where we sign out on purpose but must keep the work here (see below). */
+let keepOnSignOut = false, wiping = false;
+function clearThisBrowser() {
+  clearTimeout(syncTimer);
+  const ours = k => k && (k.startsWith(KEY) || k.startsWith("na-"));
+  try { Object.keys(localStorage).filter(ours).forEach(k => localStorage.removeItem(k)); } catch {}
+  try { Object.keys(sessionStorage).filter(ours).forEach(k => sessionStorage.removeItem(k)); } catch {}
+  Object.keys(mem).forEach(k => delete mem[k]);
+}
+function wipeAndReload() {
+  if (wiping) return; wiping = true;
+  clearThisBrowser();
+  location.replace(location.pathname);   // start fresh, like a first visit
+}
+async function signOut() {
+  if (!confirm("Sign out? Your work is saved to your account first, then removed from this browser. Sign in again to get it back.")) return;
+  if (store.get(DIRTY_KEY) || syncState === "saving" || syncState === "error") await syncPush();
+  if (syncState === "error" && !confirm(`We couldn't save your latest changes to your account (${syncErr}). Sign out anyway? Those changes will be lost.`)) return;
   await sb.auth.signOut();
-  store.del(ACCOUNT_KEY); store.del(DIRTY_KEY);
-  if (clear) { S = { me: { ...DEFAULT_ME }, contacts: [] }; selected = null; store.set(KEY, JSON.stringify(S)); render(); }
+  wipeAndReload();
 }
 /* Remove the account's saved copy from our database, then sign out. This browser keeps its copy. */
 async function deleteAccountCopy() {
@@ -837,7 +852,7 @@ async function deleteAccountCopy() {
   const { error } = await sb.from("user_data").delete().eq("user_id", user.id);
   if (error) { syncErr = error.message; return setSync("error"); }
   store.del(DIRTY_KEY); store.del(ACCOUNT_KEY);
-  await sb.auth.signOut();
+  keepOnSignOut = true; await sb.auth.signOut();
   celebrate("Your saved copy is deleted.");
 }
 async function syncTurnOn() { store.set(SYNC_KEY, newSyncCode()); setSync("saving"); await syncPush(); }
@@ -864,8 +879,8 @@ function renderSync() {
   if (accountReady()) {
     box.innerHTML = user ? `
       <p class="muted">${syncStatus() || "Every change is saved to your account."}</p>
-      <p>Signed in as <b>${esc(user.email || "you")}</b>. On another device, open this app and sign in with the same Google account.</p>
-      <p class="row"><button onclick="syncPull()">Refresh</button> <button class="ghost" onclick="signOut()">Sign out</button> <button class="ghost" onclick="signOut(true)">Sign out and clear this browser</button> <span id="sync-msg" class="msg"></span></p>
+      <p>Signed in as <b>${esc(user.email || "you")}</b>. On another device, open this app and sign in with the same Google account. Signing out removes your work from this browser; it stays in your account.</p>
+      <p class="row"><button onclick="syncPull()">Refresh</button> <button class="ghost" onclick="signOut()">Sign out</button> <span id="sync-msg" class="msg"></span></p>
       <p class="muted" style="font-size:13px"><button class="ghost" onclick="deleteAccountCopy()">Delete my saved copy</button> · <a href="../privacy/" target="_blank" rel="noopener">Privacy</a></p>`
     : `
       <p class="muted">${syncCode() ? "You're syncing with a private link. Sign in to move your work into your own account; the link keeps working until you do."
@@ -955,7 +970,7 @@ function renderAccount() {
       <div class="acct-head">${acctPic()}<div><b>${esc(acctName())}</b><div class="muted">${esc(user.email || "")}</div></div></div>
       <p id="acct-status" class="acct-status ${st}" aria-live="polite">${acctStatus()}</p>
       <button class="acct-item" onclick="acctGo('d-me')">Profile<small>Your background and goals</small></button>
-      <button class="acct-item" onclick="acctGo('d-sync')">Account and data<small>Refresh, sign out of this browser, delete your copy</small></button>
+      <button class="acct-item" onclick="acctGo('d-sync')">Account and data<small>Refresh, sign out, delete your saved copy</small></button>
       <a class="acct-item" href="../privacy/" target="_blank" rel="noopener">Privacy<small>What we keep and who can see it</small></a>
       <hr>
       <button class="acct-item" onclick="acctClose();signOut()">Sign out<small>${esc(user.email || "")}</small></button>`;
@@ -1720,6 +1735,9 @@ function openSyncLink() {
       const u = session?.user || null;
       if (event === "INITIAL_SESSION" && !u) { setTimeout(() => { if (syncCode()) syncPull(); }, 0); return; }
       if ((u && u.id) === (user && user.id)) return;
+      // Signed out somewhere else (another tab, or the session ended): clear this browser too.
+      if (!u && user && event === "SIGNED_OUT" && !keepOnSignOut) { user = null; return wipeAndReload(); }
+      if (!u) keepOnSignOut = false;
       user = u;
       // Run outside the auth callback: Supabase asks not to await its own calls in here.
       setTimeout(() => user ? startAccount() : setSync(""), 0);
