@@ -336,6 +336,9 @@
       repeating-linear-gradient(90deg, rgba(12,6,18,.85) 0 1px, transparent 1px 5px),
       repeating-linear-gradient(0deg, rgba(12,6,18,.85) 0 1px, transparent 1px 5px); }
   .stage h1 { color:#fff; }
+  /* "cold emails" glows warm, like it's starting to melt. */
+  .warm-word { background:linear-gradient(90deg, #ffe3a3, #f0a850 45%, #ff8a5b); -webkit-background-clip:text; background-clip:text; color:transparent;
+    text-shadow:none; filter:drop-shadow(0 0 14px rgba(240,168,80,.45)); }
   .stage .lede, .stage .fine { color:#c9bdd8; }
   .stage .eyebrow { font-family:var(--font-mono); font-weight:500; letter-spacing:.06em; color:#dcc2ff; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.14); }
   .stage button { background:rgba(255,255,255,.08); color:#fff; border-color:rgba(255,255,255,.22); backdrop-filter:blur(8px); }
@@ -385,8 +388,8 @@
       <canvas class="stage-canvas" data-stage="hero" aria-hidden="true"></canvas>
       <div class="stage-body">
         <span class="eyebrow">// For NYU students</span>
-        <h1>Light the way to your next coffee chat.</h1>
-        <p class="lede">Know who to email, send drafts with no made-up facts, and never miss a follow-up.</p>
+        <h1>Warm up your <span class="warm-word">cold emails</span>.</h1>
+        <p class="lede">Most cold emails get ignored. Melt the freeze: email the people most likely to reply, send a personal note where every fact is checked, and follow up before they forget you.</p>
         <button class="primary big" onclick="startSetup()">Get started · 2 min</button>
         <div class="chips"><span>0 made-up facts</span><span>2-min setup</span><span>Free AI drafts</span></div>
         <p class="fine">No account needed. Saved in your browser. Sign in with Google to use it on any device.</p>
@@ -394,9 +397,9 @@
       <div class="hero-art" hidden aria-hidden="true"><span id="hero-arch"></span><span id="hero-torch"></span></div>
     </div>
     <div class="features">
-      <div class="card lift reveal"><div class="ico">🎯</div><h2>Who to reach first</h2><p>Alumni, same clubs and your target roles rise to the top.</p></div>
-      <div class="card lift reveal"><div class="ico">✍️</div><h2>Drafts that can't lie</h2><p>Every name, school and year is checked against the real profile.</p></div>
-      <div class="card lift reveal"><div class="ico">⏰</div><h2>Follow-ups on time</h2><p>Thank-yous within 24 hours. Nudges after 7 quiet days.</p></div>
+      <div class="card lift reveal"><div class="ico">⚡</div><h2>A cold email in minutes</h2><p>Pick a person and get a personal draft, with every name, school and year checked. Open it in Gmail and hit send.</p></div>
+      <div class="card lift reveal"><div class="ico">🎯</div><h2>Your best match, first</h2><p>Every contact gets a match % from your job goals, school and clubs, so you always know who to email next.</p></div>
+      <div class="card lift reveal"><div class="ico">🧭</div><h2>Every chat, tracked</h2><p>See who you emailed, who replied and who's waiting. Thank-you reminders within 24 hours, nudges after 7 quiet days.</p></div>
     </div>
   </section>
 
@@ -1738,7 +1741,7 @@ if ("IntersectionObserver" in window) {
   document.querySelectorAll(".reveal").forEach((el, i) => { el.style.transitionDelay = i * 80 + "ms"; io.observe(el); });
 } else document.querySelectorAll(".reveal").forEach(el => el.classList.add("in"));
 </script>
-<script src="onboarding.js?v=2026-12-08a"></script>
+<script src="onboarding.js?v=2026-12-08m"></script>
 <script src="suggest.js?v=2026-12-07w"></script>
 <script src="ai.js?v=2026-12-07w"></script>
 <script src="tracker.js?v=2026-12-07w"></script>
