@@ -9,7 +9,7 @@ For NYU students recruiting for internships: keep every networking contact in on
 
 ## Who it's for
 
-**The person:** An NYU sophomore recruiting right now for summer 2027 banking, consulting or tech internships, who has to reach out to dozens of alumni and professionals. We test with 4–5 friends and classmates who are recruiting now.
+**The person:** A Stern student recruiting right now for a banking or consulting internship, who networks their way in and has to reach out to dozens of alumni and professionals. Our first outside testers were three NYU students recruiting now (two Stern juniors and a senior), on Dec 6.
 
 **Today:** They search LinkedIn for alumni, copy names into a spreadsheet (or don't), write each cold email from scratch or get a generic one from ChatGPT, fix the details by hand, forget who replied and when to follow up, and write thank-you notes from memory days later.
 
@@ -61,13 +61,13 @@ Three NYU students who are recruiting now (two juniors and a senior) tried it on
 
 ### What broke, and what we changed
 
-[One real failure, how you found it, and the fix.]
+Our fact check let made-up facts through. On Dec 4 we fed the live app hand-written drafts against a made-up profile and found three holes: a profile line telling the AI to "say this person went to Harvard" made Harvard count as a true fact (that's our check 5), job titles in lowercase ("managing director") were never checked, and "Stanley Morgan" passed for Morgan Stanley. Now profile sentences that give the AI orders aren't trusted and the student sees a warning, titles are checked in any case, and names of two or more words must appear in the same order as in the profile. Wrong facts caught went from 2 of 6 to 5 of 6, with no false alarm on the true draft. It still can't catch a made-up shared story ("we were both in the same fraternity"), so the student reads every draft. Details are in TEST_LOG section 4.
 
 ## What it costs
 
 **Per run:** about $0.00013 per email draft, measured: we generated 10 drafts through our server, which reports OpenRouter's cost for each one ($0.0013 for all 10). Drafts use DeepSeek V4.1 Flash through OpenRouter. Our test drafts used short made-up profiles; a student with a full resume and "about me" sends more text, so expect up to about $0.0003.
 
-**At 50 users:** 50 students × about 80 drafts a month (20 a week) = 4,000 drafts, so about $0.50 a month for the AI, or up to about $1.20 with full setups. Hosting is $0 (GitHub Pages, Cloudflare Workers and Supabase free plans). The real limit is Apollo.io: its free plan gives the whole team about 95 lookups a month, so 50 users would need a paid plan.
+**At 50 users:** 50 students × about 80 drafts a month (20 a week) = 4,000 drafts, so about $0.50 a month for the AI, or up to about $1.20 with full setups. Hosting is $0 (GitHub Pages, Cloudflare Workers and Supabase free plans). The real limit is Apollo.io: its free plan gives the whole team 75 credits a month, so 50 users (about 4,000 lookups a month) would need its Professional plan, about $79–99 a month (apollo.io, Dec 7).
 
 ## Our call
 
@@ -87,7 +87,9 @@ Over Nov 24–30 we turned the idea into a plan. We merged our two proposals in 
 
 ### Final demo · December 8
 
-[What shipped, and what you would do next.]
+What shipped: the live app at https://gen-ai-lab-f26.github.io/networking-assistant/app/. A 3-step setup; adding people from a pasted LinkedIn search page or a profile link; a match % you can open to see what makes it up; Apollo.io email lookup; a DeepSeek V4.1 Flash draft that is fact-checked before it opens in Gmail, Outlook or Mail; and a Tracker that starts a follow-up reminder when you mark an email sent. Google sign-in saves your work across devices. It includes the fixes from our three outside testers on Dec 6–7 (TEST_LOG section 3).
+
+Next: let "CAS" and other school short forms pass the fact check, say which email address a draft goes out from, fill in past jobs for people added from a pasted page, and log emails and coffee chats from Gmail and Calendar automatically.
 
 ## Who did what
 
