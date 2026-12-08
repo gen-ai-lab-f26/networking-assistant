@@ -7,7 +7,7 @@ permalink: /privacy/
 
 How [Networking Assistant](https://gen-ai-lab-f26.github.io/networking-assistant/app/) handles your data. Last updated December 7, 2026.
 
-Networking Assistant is a student project built by Jia Xie-Tang and Maverick Fu for the Generative AI Lab at NYU Stern. It helps you track networking contacts and draft cold emails.
+Warmail (formerly Networking Assistant) is a student project built by Jia Xie-Tang and Maverick Fu for the Generative AI Lab at NYU Stern. It helps you track networking contacts and draft cold emails.
 
 ## If you don't sign in
 
