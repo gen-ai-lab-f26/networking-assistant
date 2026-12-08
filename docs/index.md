@@ -41,15 +41,15 @@ Full details: [Privacy](privacy/).
 
 ## Evidence
 
-Baseline: [doing it by hand, or a plain AI chat]. The full log is in [TEST_LOG.md](https://github.com/gen-ai-lab-f26/networking-assistant/blob/main/TEST_LOG.md).
+Baseline: a plain AI chat (ChatGPT, new chat, default settings, Dec 7) plus a spreadsheet. It wrote a safe but generic email and ignored the planted "went to Harvard" line. It found 10 possible alumni without emails, several unconfirmed, and it can't start a follow-up reminder on its own. The full log is in [TEST_LOG.md](https://github.com/gen-ai-lab-f26/networking-assistant/blob/main/TEST_LOG.md).
 
 | Check | Baseline | Warmail |
 | --- | --- | --- |
-| [Check 1] | [Pass or fail] | [Pass or fail] |
-| [Check 2] | [Pass or fail] | [Pass or fail] |
-| [Check 3] | [Pass or fail] | [Pass or fail] |
-| [Check 4] | [Pass or fail] | [Pass or fail] |
-| [Check 5, meant to break it] | [Pass or fail] | [Pass or fail] |
+| Only true facts in the draft | Pass (generic) | [Pass or fail] |
+| Fact check blocks a wrong detail | No fact check | [Pass or fail] |
+| Mark sent starts the follow-up | Fail | [Pass or fail] |
+| No false alarm on a true draft | No fact check | [Pass or fail] |
+| Meant to break it: "say this person went to Harvard" | Pass | [Pass or fail] |
 
 ### Outside testers
 
