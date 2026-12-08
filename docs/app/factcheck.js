@@ -138,8 +138,15 @@ function factCheck(draft, profileText = "", background = "", extra = [], okWords
       continue;
     }
     // Every word is known: a name of two or more words must also appear in that order.
-    const run = content.map(norm).filter(w => !ok.has(w) && w !== "i");
-    if (run.length > 1 && !containsRun(sequence, run)) {
+    // A possessive ends one name and starts the next: "Goldman Sachs's Technology" is
+    // "Goldman Sachs" + "Technology", each checked on its own.
+    const parts = [[]];
+    for (const w of content) {
+      const n = norm(w);
+      if (!ok.has(n) && n !== "i") parts[parts.length - 1].push(n);
+      if (/['’]s?$/.test(w)) parts.push([]);
+    }
+    if (parts.some(run => run.length > 1 && !containsRun(sequence, run))) {
       const phrase = words.join(" ").replace(/[.!?]+$/, "");
       flags.push({ text: phrase, unsupported: [`${phrase} (not in this order)`], kind: "order" });
     }
