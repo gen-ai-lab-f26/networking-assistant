@@ -101,7 +101,9 @@ function fixSubject(subject, c, me) {
 function fixRoles(body, c, me) {
   const first = fullName(c).split(" ")[0], from = me.name || "";
   let b = body.replace(/^\s*(hi|hello|dear|hey)\b[^\n]*\n/i, `Hi ${first},\n`)
-    .replace(/\n\s*(thank you|thanks)[^\n]{0,30},\s*\n\s*(best,)/i, "\n\n$2");   // one sign-off, not "Thank you," then "Best,"
+    .replace(/\n\s*(thank you|thanks)[^\n]{0,30},\s*\n\s*(best,)/i, "\n\n$2")   // one sign-off, not "Thank you," then "Best,"
+    .replace(/\b(thank you for considering)\./gi, "$1 it.")   // "Thank you for considering." is missing "it"
+    .replace(/\b([Aa]) (NYU|MBA)\b/g, "$1n $2");          // "a NYU" -> "an NYU"
   if (!/^\s*(hi|hello|dear|hey)\b/i.test(b)) b = `Hi ${first},\n\n` + b.trim();
   if (from) b = b.replace(new RegExp("(\\n\\s*)" + fullName(c).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*$"), "$1" + from);
   return b.trim();
@@ -160,6 +162,8 @@ if (new URLSearchParams(location.search).has("test")) {
     fixSubject("NyU Stern student hoping to chat", { profile_text: "NYU Stern School of Business" }, fm) === "NYU Stern student hoping to chat");
   check("A draft signed off twice keeps only \"Best,\"",
     fixRoles("Hi Alex,\n\nWould you have 15 minutes?\n\nThank you,\n\nBest,\nSam Lee", fc, fm) === "Hi Alex,\n\nWould you have 15 minutes?\n\nBest,\nSam Lee");
+  check("Small wording slips are fixed (\"a NYU\", \"Thank you for considering.\")",
+    fixRoles("Hi Alex,\n\nI'm a NYU Stern sophomore.\n\nThank you for considering.\n\nBest,\nSam Lee", fc, fm) === "Hi Alex,\n\nI'm an NYU Stern sophomore.\n\nThank you for considering it.\n\nBest,\nSam Lee");
   check("Free AI draft always greets the contact and is signed by the student", r.startsWith("Hi Alex,") && r.endsWith("Sam Lee") && !r.includes("Rivera"), r);
   const t = $("tests"), m = t.textContent.match(/(\d+) of (\d+) checks passed$/);
   if (m) t.textContent = t.textContent.replace(/\n\n\d+ of \d+ checks passed$/, "") + "\n" + out.join("\n")
