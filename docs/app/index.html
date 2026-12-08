@@ -375,6 +375,7 @@
   <nav aria-label="Main">
     <button class="ghost hide-sm" onclick="openSheet('d-add')">+ Contact</button>
     <button class="ghost" id="theme-btn" onclick="toggleTheme()" aria-label="Switch to dark mode">☾</button>
+    <button class="ghost" id="sound-btn" onclick="toggleSound()" aria-label="Turn sound off">🔊</button>
     <button class="ghost" onclick="openSheet()">Settings</button>
     <a class="btn ghost hide-sm" href="../">About</a>
     <div class="acct" id="acct"></div>
@@ -1391,7 +1392,8 @@ function setTone(t) { S.me.tone = t; save(); renderDetail(); }
 function update() { save(); render(); }
 
 /* Celebrations: a Bobcat toast, plus confetti for real milestones. */
-function celebrate(msg, big = false) {
+function celebrate(msg, big = false, sound = big ? "sent" : "pop") {
+  if (window.sfx) sfx(sound);
   $("toast").innerHTML = `<div class="toast">${bobcat("happy")}<span>${esc(msg)}</span></div>`;
   clearTimeout(celebrate.t); celebrate.t = setTimeout(() => $("toast").innerHTML = "", 2700);
   if (!big || RM) return;
@@ -1502,7 +1504,7 @@ async function draft() {
     lastCheck = selected === c.id ? checkDraft(subject + "\n" + body, c, S.me) : null;
     save(); render(); showCheck();
     say(`Written by ${by}. Read it, edit anything, then copy.`, false);
-    celebrate(`Draft ready for ${nameOf(c)}.`);
+    celebrate(`Draft ready for ${nameOf(c)}.`, false, lastCheck && !lastCheck.ok ? "flag" : "draft");
   } catch (e) { say(e.message, false); }
   finally { if ($("draft-btn")) $("draft-btn").disabled = false; }
 }
@@ -1765,6 +1767,7 @@ if ("IntersectionObserver" in window) {
 <script src="tracker.js?v=2026-12-07w"></script>
 <script src="feedback.js?v=2026-12-08e"></script>
 <script src="thermo.js?v=2026-12-07q"></script>
+<script src="sound.js?v=2026-12-08a"></script>
 <script src="guide.js?v=2026-12-08s"></script>
 <script>
 /* The Bobcat guides the setup: waves hello, then cheers you on. */
