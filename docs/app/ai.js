@@ -137,6 +137,10 @@ if (new URLSearchParams(location.search).has("test")) {
   check("Free AI reply as 'Subject:' plus text also works", r[0] === "Coffee chat?" && r[1].startsWith("Hi Alex") && !r[1].includes("Subject"), r);
   r = parseAnyReply('{"subject": "Quick chat?", "body": "Hi Alex,\\n\\nI\'m a student and I\'d love');
   check("A cut-off JSON reply still gives a clean subject and body", r[0] === "Quick chat?" && r[1].startsWith("Hi Alex,\n\nI'm a student") && !r[1].includes("{"), r);
+  { const [su, bo] = parseAnyReply('{\n"subject": "Stern student interested in banking",\n"body": "Hi Cathy,\\n\\nI hope you\u2019re well.\\n\\nBest,\\nGia"\n}');
+  check("A pasted ChatGPT JSON reply splits into subject and a clean email", su === "Stern student interested in banking" && bo === "Hi Cathy,\n\nI hope you\u2019re well.\n\nBest,\nGia", [su, bo]); }
+  { const [su, bo] = parseAnyReply("Subject: Quick question\n\nHi Cathy,\n\nBest,\nGia");
+  check("A pasted plain reply with a Subject line splits too", su === "Quick question" && bo === "Hi Cathy,\n\nBest,\nGia", [su, bo]); }
   const fc = { first_name: "Alex", last_name: "Rivera" }, fm = { name: "Sam Lee" };
   r = fixRoles("Hi Sam Lee,\n\nWould you have 15 minutes?\n\nBest,\nAlex Rivera", fc, fm);
   check("Free AI draft always greets the contact and is signed by the student", r.startsWith("Hi Alex,") && r.endsWith("Sam Lee") && !r.includes("Rivera"), r);
