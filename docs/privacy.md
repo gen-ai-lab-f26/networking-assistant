@@ -24,7 +24,7 @@ Everything stays in your browser: your profile, resume text, contacts and notes.
 
 - **Write my email:** that contact's profile and your setup go to an AI model, through [OpenRouter](https://openrouter.ai/privacy), to write the draft.
 - **Find email and add by link:** the person's name, company or LinkedIn link go to [Apollo.io](https://www.apollo.io/privacy-policy) to look up their work email, title and past jobs.
-- **Lookup results:** the work email, title and past jobs found for a person are kept on our server for up to 90 days, so the same lookup doesn't have to be repeated. Nothing about who asked is kept with them.
+- **Lookup results:** the work email, title and past jobs found for a person are kept on our server for up to 60 days, so the same lookup doesn't have to be repeated. Nothing about who asked is kept with them.
 - These go through our server on Cloudflare, which holds our keys. Nothing is sent until you click.
 
 ## Old private-link sync
