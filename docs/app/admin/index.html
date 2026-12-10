@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Warmail · Manager</title>
+<style>
+  :root { --bg:#faf8fc; --card:#fff; --ink:#1d1430; --muted:#6b6380; --line:#e6e0ef; --accent:#4b2fb0; --warm:#ff6a3d; --bad:#c0392b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:16px 24px; border-bottom:1px solid var(--line); background:var(--card); }
+  header h1 { font-size:20px; margin:0; } header h1 .w { color:var(--warm); }
+  header .who { color:var(--muted); font-size:14px; display:flex; gap:12px; align-items:center; }
+  main { max-width:1080px; margin:0 auto; padding:24px; }
+  button, select { font:inherit; border:1px solid var(--line); background:var(--card); border-radius:8px; padding:6px 12px; cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .center { text-align:center; padding:64px 16px; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; margin-bottom:24px; }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  .tile .n { font-size:28px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .tile .l { color:var(--muted); font-size:13px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .card h2 { font-size:16px; margin:0 0 4px; } .card p.hint { color:var(--muted); font-size:13px; margin:0 0 10px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.03em; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .empty { color:var(--muted); font-size:14px; padding:8px 0; }
+  .bar { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; gap:12px; flex-wrap:wrap; }
+  .err { color:var(--bad); }
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="w">Warm</span>ail · Manager</h1>
+  <div class="who" id="who"></div>
+</header>
+<main id="main"><p class="center">Loading…</p></main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+<script>
+/* Manager page. Anyone can open this URL, but the numbers come from admin_stats() in Supabase,
+   which answers only for the emails in public.admins (supabase/admin.sql). */
+const SUPABASE_URL = "https://zpkqdqwmzhwgkwjlsrvv.supabase.co";
+const SUPABASE_KEY = "sb_publishable_1we_4XNL4Wy09gnM6m1fkw_IPU3OiC-";
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: "pkce", persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = n => n == null ? "–" : Number(n).toLocaleString();
+const nice = s => String(s || "").replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
+let user = null, days = 30;
+
+function signIn() {
+  sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } });
+}
+async function signOut() { await sb.auth.signOut(); location.reload(); }
+
+function table(rows, cols, empty = "No data yet.") {
+  if (!rows || !rows.length) return `<p class="empty">${empty}</p>`;
+  return `<table><thead><tr>${cols.map(c => `<th class="${c.num ? "num" : ""}">${c.h}</th>`).join("")}</tr></thead><tbody>${
+    rows.map(r => `<tr>${cols.map(c => `<td class="${c.num ? "num" : ""}">${c.f ? c.f(r[c.k], r) : esc(r[c.k])}</td>`).join("")}</tr>`).join("")
+  }</tbody></table>`;
+}
+
+async function load() {
+  $("main").innerHTML = `<p class="center">Loading…</p>`;
+  const { data, error } = await sb.rpc("admin_stats", { days });
+  if (error) {
+    $("main").innerHTML = /not allowed|42501|permission/i.test(error.message + error.code)
+      ? `<div class="center"><h2>No access</h2><p>This page is only for the Warmail team. You're signed in as ${esc(user.email)}.</p><p><button onclick="signOut()">Sign out</button></p></div>`
+      : `<div class="center"><p class="err">Couldn't load the numbers: ${esc(error.message)}</p><p><button onclick="load()">Try again</button></p></div>`;
+    return;
+  }
+  const d = data, pct = v => v == null ? "–" : v + "%";
+  $("main").innerHTML = `
+    <div class="bar">
+      <div>Showing the last <select onchange="days=+this.value;load()">${[7, 30, 90, 365].map(n => `<option value="${n}" ${n === days ? "selected" : ""}>${n} days</option>`).join("")}</select>
+        · usage numbers are anonymous (one random ID per browser)</div>
+      <button onclick="load()">Refresh</button>
+    </div>
+    <div class="tiles">
+      <div class="tile"><div class="n">${fmt(d.testers)} / ${fmt(d.limit)}</div><div class="l">Tester accounts (all time)</div></div>
+      <div class="tile"><div class="n">${fmt(d.signed_in_recently)}</div><div class="l">Testers who signed in</div></div>
+      <div class="tile"><div class="n">${fmt(d.waitlist_total)}</div><div class="l">Waitlist requests (all time)</div></div>
+      <div class="tile"><div class="n">${fmt(d.browsers)}</div><div class="l">Browsers that used the app</div></div>
+      <div class="tile"><div class="n">${fmt(d.minutes)}</div><div class="l">Minutes in use</div></div>
+      <div class="tile"><div class="n">${fmt(d.avg_minutes_per_browser)}</div><div class="l">Avg minutes per browser</div></div>
+    </div>
+    <div class="grid">
+      <div class="card"><h2>Most used features</h2><p class="hint">Times each was used, and by how many browsers.</p>
+        ${table(d.features, [{ h: "Feature", k: "feature", f: nice }, { h: "Uses", k: "uses", num: 1, f: fmt }, { h: "Browsers", k: "browsers", num: 1, f: fmt }])}</div>
+      <div class="card"><h2>Tone</h2><p class="hint">Tone of each AI draft, and how often people switched to it.</p>
+        ${table(d.tones, [{ h: "Tone", k: "tone", f: nice }, { h: "Drafts", k: "drafts", num: 1, f: fmt }, { h: "Switched to", k: "switched_to", num: 1, f: fmt }])}</div>
+      <div class="card"><h2>How much people edit AI drafts</h2><p class="hint">Measured when a draft is copied or opened in mail. "Own" means they wrote or pasted it themselves.</p>
+        ${table(d.drafts, [{ h: "Used via", k: "via", f: nice }, { h: "Drafts", k: "drafts", num: 1, f: fmt }, { h: "Avg changed", k: "avg_pct_changed", num: 1, f: pct }, { h: "Unchanged", k: "unchanged", num: 1, f: fmt }, { h: "Avg edits", k: "avg_edits", num: 1, f: fmt }])}</div>
+      <div class="card"><h2>Tabs opened</h2><p class="hint">Which contact tabs people look at.</p>
+        ${table(d.tabs, [{ h: "Tab", k: "tab", f: nice }, { h: "Opens", k: "uses", num: 1, f: fmt }])}</div>
+      <div class="card"><h2>By day</h2><p class="hint">Browsers active and minutes in use each day.</p>
+        ${table(d.daily, [{ h: "Day", k: "day" }, { h: "Browsers", k: "browsers", num: 1, f: fmt }, { h: "Minutes", k: "minutes", num: 1, f: fmt }])}</div>
+      <div class="card"><h2>Waitlist</h2><p class="hint">People who found us full and asked for a spot. Email only if they chose to leave one.</p>
+        ${table(d.waitlist, [{ h: "When", k: "at", f: v => esc(new Date(v).toLocaleString()) }, { h: "Email", k: "email", f: v => v ? esc(v) : `<span class="empty">not given</span>` }], "No requests yet.")}</div>
+    </div>`;
+}
+
+sb.auth.onAuthStateChange((event, session) => {
+  const u = session?.user || null;
+  if (event !== "INITIAL_SESSION" && (u && u.id) === (user && user.id)) return;
+  user = u;
+  setTimeout(() => {
+    if (!user) {
+      $("who").innerHTML = "";
+      $("main").innerHTML = `<div class="center"><h2>Team sign-in</h2><p>Sign in with the Google account on the Warmail team list.</p><p><button class="primary" onclick="signIn()">Continue with Google</button></p></div>`;
+      return;
+    }
+    // No sign-out here: it would also sign you out of the app in your other tabs.
+    $("who").innerHTML = `${esc(user.email)} · <a href="../">Open app</a>`;
+    load();
+  }, 0);
+});
+</script>
+</body>
+</html>
