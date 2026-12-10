@@ -110,6 +110,29 @@
   const _send = window.sendVia;
   window.sendVia = function (app) { try { track("feature", "open_" + app); draftUsed(app); } catch {} return _send.apply(this, arguments); };
 
+  /* Fact check: after each new AI draft, whether it was clean and how many things were flagged
+     (a number only, never the words). And each time someone clicks "allow" on a flag. */
+  const _draft2 = window.draft;
+  window.draft = async function (...args) {
+    const c = current(), before = c && c.draft && c.draft.at;
+    const out = await _draft2.apply(this, args);
+    try {
+      const n = current();
+      if (n && n.draft && n.draft.at !== before && typeof lastCheck !== "undefined" && lastCheck)
+        track("fact_check", lastCheck.ok ? "clean" : "flagged", null, (lastCheck.flags || []).length);
+    } catch {}
+    return out;
+  };
+  wrap("allowWord", null, () => track("check_allow"));
+
+  /* The free backup AI: when our server's AI didn't answer and the student's computer wrote the draft. */
+  const _write = window.writeEmail;
+  if (typeof _write === "function") window.writeEmail = async function (...args) {
+    const out = await _write.apply(this, args);
+    try { if (out && out.by && out.by !== "the app's AI" && /computer|Chrome/.test(out.by)) track("local_ai", /Chrome/.test(out.by) ? "chrome" : "webllm"); } catch {}
+    return out;
+  };
+
   /* Settings → Usage stats: the off switch. */
   window.statsToggle = function (on) {
     if (!on) { queue = []; localStorage.removeItem(ID_KEY); }
