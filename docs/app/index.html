@@ -65,6 +65,10 @@
                 background:var(--card); color:var(--ink); box-shadow:var(--shadow-lift); }
   dialog.pick::backdrop { background:rgba(18,10,26,.55); }
   dialog.pick h2 { margin-bottom:var(--s2); }
+  dialog.gate .gate-spots { font-weight:600; color:var(--accent); margin:var(--s3) 0; }
+  dialog.gate .row { margin-top:var(--s4); }
+  dialog.gate .gate-wait { background:var(--accent-soft); border-radius:var(--r-sm); padding:var(--s3) var(--s4); margin:var(--s3) 0; }
+  dialog.gate .gate-wait p { margin:0 0 var(--s2); } dialog.gate hr { border:0; border-top:1px solid var(--line); margin:var(--s4) 0 var(--s2); }
   .pick-opts { display:grid; gap:var(--s2); margin:var(--s4) 0 var(--s3); }
   .pick-opt { display:block; width:100%; text-align:left; border-radius:var(--r-sm); padding:var(--s3) var(--s4); }
   .pick-opt b { display:block; font-size:16px; } .pick-opt span { display:block; font-weight:400; color:var(--muted); font-size:14px; margin-top:2px; }
@@ -399,7 +403,7 @@
         <p class="lede">Most cold emails get ignored. Melt the freeze: email the people most likely to reply, send a personal note where every fact is checked, and follow up before they forget you.</p>
         <button class="primary big" onclick="startSetup()">Get started · 2 min</button>
         <div class="chips"><span>0 made-up facts</span><span>2-min setup</span><span>Free AI drafts</span></div>
-        <p class="fine">No account needed. Saved in your browser. Sign in with Google to use it on any device.</p>
+        <p class="fine" id="landing-fine">Free during our tester phase. Sign in with Google to start; your work is saved to your account.</p>
       </div>
       <div class="hero-art" hidden aria-hidden="true"><span id="hero-arch"></span><span id="hero-torch"></span></div>
     </div>
@@ -752,6 +756,75 @@ const SUPABASE_KEY = "sb_publishable_1we_4XNL4Wy09gnM6m1fkw_IPU3OiC-";   // publ
 const SYNC_KEY = KEY + "-sync", DIRTY_KEY = KEY + "-dirty", ACCOUNT_KEY = KEY + "-account";
 const TESTING = new URLSearchParams(location.search).has("test");   // never sync the made-up test data
 let syncTimer = null, syncState = "", syncErr = "", sb = null, user = null, remoteAt = "";
+/* Tester phase: everyone signs in, and only the first TESTER_LIMIT accounts can be made. */
+const TESTER_LIMIT = 30, START_AFTER_SIGNIN = "na-start-setup";
+let authKnown = false, spotsLeft = null;
+const signInRequired = () => !!sb && !TESTING;
+async function loadSpots() {
+  try {
+    const { data, error } = await sb.rpc("tester_spots_left");
+    if (error || typeof data !== "number") return;
+    spotsLeft = data;
+    const f = $("landing-fine");
+    if (f) f.textContent = spotsLeft > 0
+      ? `Free during our tester phase: ${spotsLeft} of ${TESTER_LIMIT} tester spots left. Sign in with Google to start.`
+      : `All ${TESTER_LIMIT} tester spots are taken for now. Already a tester? Sign in to continue.`;
+  } catch {}
+}
+function showGate(full = spotsLeft === 0) {
+  document.querySelector("dialog.gate")?.remove();
+  const d = document.createElement("dialog");
+  d.className = "pick gate"; d.setAttribute("aria-labelledby", "gate-title");
+  d.innerHTML = full ? `
+      <h2 id="gate-title">We're full for now 🔥</h2>
+      <p>Warmail is in a small tester phase, and all ${TESTER_LIMIT} tester spots are taken. We'll open more spots soon.</p>
+      <div class="gate-wait" id="gate-wait">${waitDone() ? `<p class="gate-spots">✓ You're on the list. Thanks! We'll open more spots soon.</p>` : `
+        <p><b>Want to try Warmail?</b> Let us know, and we'll count you in when we add more tester spots.</p>
+        <label for="wait-email">Your email (optional, so we can tell you when a spot opens)</label>
+        <div class="to-row"><input id="wait-email" type="email" autocomplete="email" placeholder="you@nyu.edu"><button class="primary" value="wait">I want to try it</button></div>
+        <p class="msg" id="wait-msg" aria-live="polite"></p>`}</div>
+      <hr>
+      <p class="muted">Already one of our testers? Sign in with the same Google account to pick up where you left off.</p>
+      <p class="row"><button class="google" value="go">Continue with Google</button> <button class="ghost" value="">Close</button></p>`
+    : `
+      <h2 id="gate-title">Sign in to get started</h2>
+      <p>Warmail is in a small tester phase, so we ask every tester to sign in with Google. Your work is saved to your account and you can open it on any device.</p>
+      ${spotsLeft !== null ? `<p class="gate-spots">${spotsLeft} of ${TESTER_LIMIT} tester spots left</p>` : ""}
+      <p class="row"><button class="primary google" value="go">Continue with Google</button> <button class="ghost" value="">Not now</button></p>
+      <p class="muted" style="font-size:13px">We only get your name, email and profile picture from Google. Only you can see your saved work. <a href="../privacy/" target="_blank" rel="noopener">Privacy</a></p>`;
+  d.onclick = e => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.value === "wait") return joinWaitlist(b);
+    if (b.value === "go") { try { sessionStorage.setItem(START_AFTER_SIGNIN, "1"); } catch {} signInGoogle(); }
+    else d.close();
+  };
+  d.addEventListener("close", () => d.remove());
+  document.body.appendChild(d); d.showModal();
+}
+/* Waitlist: a visitor who found us full asks for a spot. Anyone can add a row; nobody can read the
+   list through the app (see supabase/tester_limit.sql). The team counts requests in the Supabase dashboard. */
+const WAIT_KEY = "na-waitlisted";
+const waitDone = () => { try { return localStorage.getItem(WAIT_KEY) === "1"; } catch { return false; } };
+async function joinWaitlist(btn) {
+  const email = ($("wait-email").value || "").trim();
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { $("wait-msg").textContent = "That email doesn't look right. Fix it, or leave it empty."; return; }
+  btn.disabled = true; $("wait-msg").textContent = "Sending…";
+  const { error } = await sb.from("waitlist").insert({ email: email || null });
+  if (error) { btn.disabled = false; $("wait-msg").textContent = "Couldn't send that just now. Please try again."; return; }
+  try { localStorage.setItem(WAIT_KEY, "1"); } catch {}
+  $("gate-wait").innerHTML = `<p class="gate-spots">✓ You're on the list. Thanks! We'll open more spots soon.</p>`;
+}
+/* Back from Google with an error. Supabase can't make the account when the tester cap is reached
+   (the database refuses the new user), so that error means "full". */
+function signInErrorFromUrl() {
+  const q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.slice(1));
+  const desc = q.get("error_description") || h.get("error_description");
+  if (!desc && !q.get("error") && !h.get("error")) return;
+  history.replaceState(null, "", location.pathname + (TESTING ? "?test" : ""));
+  try { sessionStorage.removeItem(START_AFTER_SIGNIN); } catch {}
+  if (/database error saving new user|tester/i.test(desc || "")) { spotsLeft = 0; showGate(true); }
+  else alert("Sign-in didn't finish" + (desc ? `: ${desc}` : ".") + " Please try again.");
+}
 const accountReady = () => !!sb;
 const syncCode = () => TESTING ? "" : store.get(SYNC_KEY) || "";
 const syncOn = () => !!user || !!syncCode();
@@ -835,7 +908,7 @@ async function startAccount() {
   try { remote = await accountGet(); } catch (e) { syncErr = e.message; return setSync("error"); }
   if (!remote) {   // a new account: save what's here (including the old link's copy)
     store.set(ACCOUNT_KEY, user.id); store.del(SYNC_KEY);
-    return syncPush().then(() => { if (first) celebrate("Signed in. Your work is saved to your account."); });
+    return syncPush().then(() => { if (first) celebrate("Signed in. Your work is saved to your account."); afterSignIn(); });
   }
   if (first) {
     await syncPull(true);
@@ -843,6 +916,13 @@ async function startAccount() {
     store.set(ACCOUNT_KEY, user.id); store.del(SYNC_KEY);
     if (syncState === "ok") celebrate("Signed in. Your work is saved to your account.");
   } else syncPull();
+  afterSignIn();
+}
+/* They pressed Get started, then signed in: open the setup now (unless they already did it). */
+function afterSignIn() {
+  let want = false; try { want = sessionStorage.getItem(START_AFTER_SIGNIN) === "1"; sessionStorage.removeItem(START_AFTER_SIGNIN); } catch {}
+  render();
+  if (want && user && !S.me.onboarded) openOnboarding();
 }
 async function signInGoogle() {
   setSync("saving");
@@ -1205,7 +1285,10 @@ function render() {
   $("ai-model").value = store.get(KEY + "-model") || "";
   $("ai-key").value = store.get(KEY + "-key") ? "••••••••" : "";
 
-  const landing = !isTest && !me.onboarded && !S.contacts.length;
+  // Tester phase: sign-in is required, so a signed-out visitor always sees the landing page.
+  // Until Supabase says who's signed in, show neither, so a signed-in tester doesn't see the landing flash.
+  if (signInRequired() && !authKnown) { $("landing").hidden = $("app").hidden = true; return; }
+  const landing = !isTest && ((!me.onboarded && !S.contacts.length) || (signInRequired() && !user));
   const shown = landing ? $("landing") : $("app");
   if (shown.hidden) { $("landing").hidden = !landing; $("app").hidden = landing; shown.classList.add("enter"); }
   if (landing) return;
@@ -1452,7 +1535,12 @@ function applyTheme(t) {
 }
 function toggleTheme() { const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; store.set(KEY + "-theme", t); applyTheme(t); }
 
-function startSetup() { openOnboarding(); }
+/* Tester phase: Get started asks for Google sign-in first, then opens the setup.
+   The 30-tester cap is enforced in Supabase (supabase/tester_limit.sql); this only explains it. */
+function startSetup() {
+  if (!signInRequired() || user) return openOnboarding();
+  showGate();
+}
 function findPeople() {
   closeSheet(); const card = $("li-card"); if (!card) return;
   card.scrollIntoView({ behavior: RM ? "auto" : "smooth", block: "start" });
@@ -1786,16 +1874,19 @@ function openSyncLink() {
     sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: "pkce", persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
     sb.auth.onAuthStateChange((event, session) => {
       const u = session?.user || null;
+      if (!authKnown) { authKnown = true; setTimeout(render, 0); }
       if (event === "INITIAL_SESSION" && !u) { setTimeout(() => { if (syncCode()) syncPull(); }, 0); return; }
       if ((u && u.id) === (user && user.id)) return;
       // Signed out somewhere else (another tab, or the session ended): clear this browser too.
       if (!u && user && event === "SIGNED_OUT" && !keepOnSignOut) { user = null; return wipeAndReload(); }
       if (!u) keepOnSignOut = false;
       user = u;
+      if (!u) setTimeout(render, 0);   // signed out: back to the landing page
       // Run outside the auth callback: Supabase asks not to await its own calls in here.
       setTimeout(() => user ? startAccount() : setSync(""), 0);
     });
   }
+  if (sb) { loadSpots(); signInErrorFromUrl(); setTimeout(() => { if (!authKnown) { authKnown = true; render(); } }, 4000); }   // never stay blank
   if (!openSyncLink() && syncCode() && !sb) syncPull();
   setSync(syncState);
   addEventListener("hashchange", openSyncLink);
