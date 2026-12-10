@@ -768,6 +768,12 @@ try { const saved = JSON.parse(store.get(KEY) || "null"); if (saved) S = { me: {
 let DEMO = false;   // demo mode (team only): a fresh start for showing the app; nothing is saved anywhere
 const save = () => { if (DEMO) return; store.set(KEY, JSON.stringify(S)); syncSoon(); };
 const WORKER_URL = "https://na-ai.jx2884.workers.dev";
+/* Our server checks who's signed in (for the daily draft limit), so AI and lookup calls carry the sign-in token. */
+async function authHeaders() {
+  const h = { "Content-Type": "application/json" };
+  try { const t = sb && user && (await sb.auth.getSession()).data.session?.access_token; if (t) h.Authorization = "Bearer " + t; } catch {}
+  return h;
+}
 
 /* ============================================================
    Sync (optional). Two ways, both off until the student turns them on:
@@ -1179,7 +1185,7 @@ function slugName(url) {
   return [words[0] || "", words.slice(1).join(" ")];
 }
 async function lookupPerson(url) {
-  const r = await fetch(WORKER_URL + "/person", { method: "POST", headers: { "Content-Type": "application/json" },
+  const r = await fetch(WORKER_URL + "/person", { method: "POST", headers: await authHeaders(),
     body: JSON.stringify({ linkedin_url: url }), signal: AbortSignal.timeout(20000) });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(d.error || `Lookup failed (${r.status}).`);
@@ -1762,7 +1768,7 @@ async function findEmail() {
   if (!SHARED_AI_URL) return msg("Email lookup isn't set up.");
   $("find-btn").disabled = true; msg(`${torch("loader")} Looking them up…`);
   try {
-    const r = await fetch(SHARED_AI_URL + "/email", { method: "POST", headers: { "Content-Type": "application/json" },
+    const r = await fetch(SHARED_AI_URL + "/email", { method: "POST", headers: await authHeaders(),
       body: JSON.stringify({ linkedin_url: c.linkedin_url || "", first_name: c.first_name, last_name: c.last_name, organization_name: c.company }),
       signal: AbortSignal.timeout(20000) });
     const d = await r.json().catch(() => ({}));
@@ -1987,13 +1993,13 @@ if ("IntersectionObserver" in window) {
 </script>
 <script src="onboarding.js?v=2026-12-10c"></script>
 <script src="suggest.js?v=2026-12-07w"></script>
-<script src="ai.js?v=2026-12-08a"></script>
+<script src="ai.js?v=2026-12-10a"></script>
 <script src="tracker.js?v=2026-12-07w"></script>
-<script src="feedback.js?v=2026-12-08f"></script>
+<script src="feedback.js?v=2026-12-10a"></script>
 <script src="thermo.js?v=2026-12-07q"></script>
 <script src="sound.js?v=2026-12-08a"></script>
 <script src="guide.js?v=2026-12-08s"></script>
-<script src="stats.js?v=2026-12-10b"></script>
+<script src="stats.js?v=2026-12-10c"></script>
 <script>
 /* The Bobcat guides the setup: waves hello, then cheers you on. */
 const _obRender = obRender;
