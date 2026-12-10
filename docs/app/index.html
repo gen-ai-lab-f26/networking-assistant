@@ -502,6 +502,12 @@
       <summary id="sync-title">Use on other devices (sync)</summary>
       <div id="sync-box"></div>
     </details>
+    <details id="d-stats">
+      <summary>Usage stats</summary>
+      <p class="muted">To improve Warmail, we count things like which features get used, minutes in use, which tone you pick, and how much of an AI draft you change. It's anonymous: never your name, email, contacts, notes, resume or the text of any email. <a href="../privacy/#anonymous-usage-stats" target="_blank" rel="noopener">Privacy</a></p>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:600"><input type="checkbox" id="stats-on" style="width:auto;margin:0" onchange="statsToggle(this.checked)"> Share anonymous usage stats</label>
+      <p id="stats-msg" class="msg"></p>
+    </details>
     <details id="d-backup">
       <summary>Back up to a file</summary>
       <p class="muted">If you're not signed in, clearing browser data deletes everything. A backup file is a copy you keep yourself.</p>
@@ -791,7 +797,7 @@ function showGate(full = spotsLeft === 0) {
       <p>Warmail is in a small tester phase, so we ask every tester to sign in with Google. Your work is saved to your account and you can open it on any device.</p>
       ${spotsLeft !== null ? `<p class="gate-spots">${spotsLeft} of ${TESTER_LIMIT} tester spots left</p>` : ""}
       <p class="row"><button class="primary google" value="go">Continue with Google</button> <button class="ghost" value="">Not now</button></p>
-      <p class="muted" style="font-size:13px">We only get your name, email and profile picture from Google. Only you can see your saved work. <a href="../privacy/" target="_blank" rel="noopener">Privacy</a></p>`;
+      <p class="muted" style="font-size:13px">We only get your name, email and profile picture from Google. Only you can see your saved work. We also count anonymous usage stats (like which features get used), never your emails or contacts; you can turn them off in Settings. <a href="../privacy/" target="_blank" rel="noopener">Privacy</a></p>`;
   d.onclick = e => {
     const b = e.target.closest("button"); if (!b) return;
     if (b.value === "wait") return joinWaitlist(b);
@@ -1911,6 +1917,7 @@ if ("IntersectionObserver" in window) {
 <script src="thermo.js?v=2026-12-07q"></script>
 <script src="sound.js?v=2026-12-08a"></script>
 <script src="guide.js?v=2026-12-08s"></script>
+<script src="stats.js?v=2026-12-10a"></script>
 <script>
 /* The Bobcat guides the setup: waves hello, then cheers you on. */
 const _obRender = obRender;
