@@ -242,6 +242,16 @@
   .row-del:hover { color:var(--bad); }
   .in-link { flex:none; font-size:12px; font-weight:700; padding:2px 8px; border-radius:var(--r-pill); border:1px solid var(--line, #ddd); color:var(--accent); text-decoration:none; }
   .in-link:hover { background:var(--accent-soft); }
+  .cf-line { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:var(--s3) 0 0; }
+  .cf-pill { font-size:13px; padding:3px 10px; border-radius:var(--r-pill); border:1px solid color-mix(in srgb, var(--accent) 30%, transparent); background:var(--accent-soft); color:var(--ink); cursor:pointer; }
+  .cf-pill span { color:var(--muted); }
+  .cf-pill.empty { background:transparent; border-style:dashed; color:var(--accent); }
+  .cf-line .cf-edit { font-size:13px; margin-left:4px; }
+  .cf-box { border:1px solid color-mix(in srgb, var(--accent) 30%, transparent); background:var(--accent-soft); border-radius:var(--r-sm); padding:var(--s3) var(--s4); margin:var(--s4) 0 var(--s2); }
+  .cf-box-h { display:flex; justify-content:space-between; align-items:baseline; }
+  .cf-box-h h3 { margin:0; font-size:15px; }
+  .cf-box label:first-of-type { margin-top:var(--s2); }
+  .cf-note { font-size:12px; margin:var(--s2) 0 0; }
   .status-line { font-size:14px; color:var(--muted); margin:var(--s3) 0 0; display:flex; align-items:center; gap:var(--s2); flex-wrap:wrap; } .status-line .tag { margin:0; } .status-line .link { font-size:14px; }
   .send-note { font-size:13px; margin:0; }
   .steps { display:flex; gap:0; list-style:none; padding:0; margin:var(--s2) 0 var(--s2); overflow-x:auto; scrollbar-width:none; }
@@ -491,8 +501,14 @@
       <label for="me-background">Background: school, year, major, goals</label><textarea id="me-background"></textarea>
       <label for="me-clubs">Clubs (comma separated)</label><input id="me-clubs">
       <label for="me-roles">Target roles or firms (comma separated)</label><input id="me-roles">
-      <label for="me-fields">Fields to track per contact (comma separated)</label><input id="me-fields">
       <p class="row"><button class="primary" onclick="saveMe()">Save</button> <span id="me-msg" class="msg"></span></p>
+    </details>
+    <details id="d-fields">
+      <summary>Details to track for each contact</summary>
+      <p class="muted">These show on every contact, under their name and at the top of the Profile tab. Drafts use what you fill in, like how you met.</p>
+      <label for="me-fields">Details (comma separated)</label><input id="me-fields" placeholder="how we met, title, hobby">
+      <p class="muted" style="font-size:13px">Ideas: hometown, school or club, mutual connection, referral, best time to call. Removing a detail hides it; what you already wrote is kept.</p>
+      <p class="row"><button class="primary" onclick="saveFields()">Save</button> <span id="fields-msg" class="msg"></span></p>
     </details>
     <details id="d-ai">
       <summary>AI drafting</summary>
@@ -1456,6 +1472,7 @@ function renderDetail() {
       · <button class="link" data-why-btn="${c.id}" aria-expanded="${whyOpen.has(c.id)}" onclick="toggleWhy('${c.id}')">${score(c, S.me)[0]}% match · see why</button>
       <div class="ev-why" data-why="${c.id}" ${whyOpen.has(c.id) ? "" : "hidden"}>${whyOpen.has(c.id) ? matchBreakdown(c) : ""}</div></div>
       <button class="ghost d-del" onclick="deleteContact()" aria-label="Delete ${esc(nameOf(c))}">Delete</button></div>
+    ${detailsLine(c, fields)}
     <p class="status-line">Status: <span class="tag st-${c.status}">${label(c.status)}</span> <button class="link" onclick="openTracker('${c.id}')">Change it in the Tracker →</button></p>
     ${reminders(c).some(r => r.kind === "follow-up") ? `<p class="row"><button class="primary" onclick="markFollowedUp()">I followed up</button></p>` : ""}
     <div class="tabs" role="tablist">${tab("draft", "Draft")}${tab("profile", "Profile")}${tab("notes", `Notes${c.notes?.length ? " · " + c.notes.length : ""}`)}</div>
@@ -1486,7 +1503,12 @@ function renderDetail() {
     </div>
 
     <div class="panel" ${detailTab === "profile" ? "" : "hidden"} role="tabpanel">
-      ${fields.map(f => `<label>${esc(f)}</label><input data-field="${esc(f)}" value="${esc((c.custom || {})[f])}">`).join("") || `<p class="muted">Add fields under Settings → About me.</p>`}
+      <div class="cf-box">
+        <div class="cf-box-h"><h3>Details you track</h3><button class="link" onclick="openSheet('d-fields')">Edit details</button></div>
+        ${fields.map(f => `<label>${esc(f)}</label><input data-field="${esc(f)}" value="${esc((c.custom || {})[f])}" onchange="setField(this)">`).join("")
+          || `<p class="muted" style="margin:0">Nothing yet. <button class="link" onclick="openSheet('d-fields')">Choose details</button> like how you met or their hobby.</p>`}
+        <p class="muted cf-note">Saved automatically. Drafts use these, like how you met.</p>
+      </div>
       <label for="d-email">Email</label><input id="d-email" value="${esc(c.email)}">
       <label for="d-linkedin">LinkedIn link</label><input id="d-linkedin" type="url" placeholder="https://www.linkedin.com/in/..." value="${esc(c.linkedin_url)}">
       <label for="d-profile">Profile text (the fact check trusts only this)</label><textarea id="d-profile">${esc(c.profile_text)}</textarea>
@@ -1592,8 +1614,32 @@ function loadSample() {
 
 function saveMe() {
   S.me = { ...S.me, name: $("me-name").value.trim(), background: $("me-background").value.trim(),
-    clubs: list($("me-clubs").value), target_roles: list($("me-roles").value), custom_fields: list($("me-fields").value) };
+    clubs: list($("me-clubs").value), target_roles: list($("me-roles").value) };
   update(); $("me-msg").textContent = "Saved.";
+}
+function saveFields() {
+  S.me.custom_fields = mergeFields(S.me.custom_fields || [], list($("me-fields").value));
+  update(); $("fields-msg").textContent = "Saved. You'll see them on every contact.";
+}
+function setField(el) {
+  const c = current(); if (!c) return;
+  c.custom = { ...(c.custom || {}), [el.dataset.field]: el.value.trim() }; save(); renderDetailsLine(c);
+}
+/* The line under a contact's name: each tracked detail, filled in or not. */
+function detailsLine(c, fields) {
+  if (!fields.length) return `<p class="cf-line"><span class="muted">Track details like how you met.</span> <button class="link" onclick="openSheet('d-fields')">Choose details</button></p>`;
+  const pills = fields.map(f => {
+    const v = ((c.custom || {})[f] || "").trim();
+    return v ? `<button class="cf-pill" onclick="editField(${esc(JSON.stringify(f))})" title="Edit ${esc(f)}"><span>${esc(f)}:</span> ${esc(v.length > 40 ? v.slice(0, 40) + "…" : v)}</button>`
+             : `<button class="cf-pill empty" onclick="editField(${esc(JSON.stringify(f))})">+ ${esc(f)}</button>`;
+  }).join("");
+  return `<div class="cf-line" id="cf-line">${pills}<button class="link cf-edit" onclick="openSheet('d-fields')">Edit details</button></div>`;
+}
+function renderDetailsLine(c) { const el = $("cf-line"); if (el) el.outerHTML = detailsLine(c, S.me.custom_fields || []); }
+function editField(f) {
+  setTab("profile");
+  const el = [...document.querySelectorAll("[data-field]")].find(e => e.dataset.field === f);
+  if (el) { el.scrollIntoView({ block: "center", behavior: RM ? "auto" : "smooth" }); el.focus(); }
 }
 function addContact() {
   const c = newContact({ first_name: $("n-first").value, last_name: $("n-last").value, company: $("n-company").value,
@@ -1814,6 +1860,9 @@ function runChecks() {
     && personFields({ first_name: "Ann", last_name: "L" }, "https://www.linkedin.com/in/al123/").last_name === "L.", "");
   check("The copied prompt asks ChatGPT for a plain email, not JSON", !/JSON/.test(SYSTEM_PROMPT.replace(/Reply with JSON only:.*$/, CHAT_REPLY)) && /Subject:/.test(CHAT_REPLY), "");
   check("Sync codes come from a pasted link", codeFrom("https://x/app/#sync=" + "ab".repeat(16)) === "ab".repeat(16) && codeFrom("nope") === "", "");
+  const dl = detailsLine({ custom: { "how we met": "Stern career fair" } }, ["how we met", "hobby"]);
+  check("Each contact shows its tracked details under the name", dl.includes("how we met:</span> Stern career fair") && dl.includes("+ hobby") && dl.includes("Edit details")
+    && detailsLine({}, []).includes("Choose details"), dl);
   const realLi = liHref({ first_name: "Sam", last_name: "Park", company: "UBS", linkedin_url: "https://www.linkedin.com/in/sam-park" });
   const noLi = liHref({ first_name: "Sam", last_name: "Park", company: "UBS", linkedin_url: "" });
   check("LinkedIn link opens their profile when we have it, else a search", realLi[0] === "https://www.linkedin.com/in/sam-park"
@@ -1936,7 +1985,7 @@ if ("IntersectionObserver" in window) {
   document.querySelectorAll(".reveal").forEach((el, i) => { el.style.transitionDelay = i * 80 + "ms"; io.observe(el); });
 } else document.querySelectorAll(".reveal").forEach(el => el.classList.add("in"));
 </script>
-<script src="onboarding.js?v=2026-12-08m"></script>
+<script src="onboarding.js?v=2026-12-10c"></script>
 <script src="suggest.js?v=2026-12-07w"></script>
 <script src="ai.js?v=2026-12-08a"></script>
 <script src="tracker.js?v=2026-12-07w"></script>
