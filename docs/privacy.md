@@ -5,7 +5,7 @@ permalink: /privacy/
 
 # Privacy
 
-How [Networking Assistant](https://gen-ai-lab-f26.github.io/networking-assistant/app/) handles your data. Last updated December 9, 2026.
+How [Networking Assistant](https://gen-ai-lab-f26.github.io/networking-assistant/app/) handles your data. Last updated December 10, 2026.
 
 Warmail (formerly Networking Assistant) is a student project built by Jia Xie-Tang and Maverick Fu for the Generative AI Lab at NYU Stern. It helps you track networking contacts and draft cold emails.
 
@@ -26,6 +26,19 @@ Everything stays in your browser: your profile, resume text, contacts and notes.
 - **Find email and add by link:** the person's name, company or LinkedIn link go to [Apollo.io](https://www.apollo.io/privacy-policy) to look up their work email, title and past jobs.
 - **Lookup results:** the work email, title and past jobs found for a person are kept on our server for up to 60 days, so the same lookup doesn't have to be repeated. Nothing about who asked is kept with them.
 - These go through our server on Cloudflare, which holds our keys. Nothing is sent until you click.
+
+## Anonymous usage stats
+
+To see what helps and what doesn't, the app counts how it's used. It's anonymous and on by default; turn it off any time in **Settings → Usage stats**. If your browser sends a "do not track" or Global Privacy Control signal, it starts off.
+
+- **What we count:** which features are used (for example Write my email, Copy email, Mark sent), minutes the app is open and in use, which email tone you pick, and, when you copy or open a draft in mail, what share of the AI's draft you changed (a percentage) and how many times you edited it.
+- **What we never collect:** your name, email address or Google account, your contacts or anything about them, your notes, your resume, or the text of any email or draft.
+- **How it stays anonymous:** each browser gets a random ID that isn't linked to your account, and it changes when you sign out. The database only accepts our fixed list of event names and short labels, so it can't store free text.
+- **Who sees it:** only our two-person team, as totals and averages, to improve Warmail.
+
+## Tester waitlist
+
+When all tester spots are taken, you can ask for a spot. We save the time you asked and, only if you type it, your email, so we can tell you when a spot opens. Email us to be removed.
 
 ## Old private-link sync
 
