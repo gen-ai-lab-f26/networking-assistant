@@ -111,7 +111,7 @@ function fixRoles(body, c, me) {
 
 async function writeShared(system, user, onStatus) {
   onStatus("Writing your email…");
-  const r = await fetch(SHARED_AI_URL, { method: "POST", headers: { "Content-Type": "application/json" },
+  const r = await fetch(SHARED_AI_URL, { method: "POST", headers: typeof authHeaders === "function" ? await authHeaders() : { "Content-Type": "application/json" },
     body: JSON.stringify({ system, user }), signal: AbortSignal.timeout(30000) });
   const data = await r.json().catch(() => ({}));
   if (!r.ok || !data.text) throw new Error(data.error || `Shared AI error ${r.status}`);
