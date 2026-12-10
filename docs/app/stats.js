@@ -21,6 +21,7 @@
   const clean = s => (s == null ? null : String(s).toLowerCase().replace(/[^a-z_]/g, "").slice(0, 24) || null);
   const num = v => (v == null || !isFinite(v) ? null : Math.max(0, Math.min(100000, Math.round(v))));
   function track(event, label = null, value = null, n = null) {
+    if (window.wmDemo) return;   // demo mode: not a real user
     if (!enabled()) return;
     const row = { anon_id: anonId(), event, label: clean(label), value: num(value), n: num(n) };
     if (!LIVE) { console.debug("[stats, not sent]", row); return; }
