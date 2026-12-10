@@ -98,6 +98,9 @@
   .acct-status { margin:0 var(--s2) var(--s2); padding:6px 10px; border-radius:var(--r-sm); font-size:13px; background:var(--okbg); color:var(--ok); }
   .acct-status.saving { background:var(--accent-soft); color:var(--accent); }
   .acct-status.error { background:var(--badbg); color:var(--bad); }
+  #demo-bar { position:fixed; left:50%; bottom:16px; transform:translateX(-50%); z-index:60; display:flex; gap:10px; align-items:center;
+    background:var(--accent-fill); color:var(--on-accent); padding:8px 8px 8px 16px; border-radius:var(--r-pill); font-size:14px; font-weight:600; box-shadow:0 6px 20px rgba(0,0,0,.2); }
+  #demo-bar button { font-size:13px; padding:5px 12px; }
   .acct-status button { font-size:13px; padding:2px 8px; margin-left:4px; }
   .acct-menu hr { border:0; border-top:1px solid var(--line); margin:var(--s1) 0; }
   .acct-item { display:block; width:100%; text-align:left; border:0; border-radius:var(--r-sm); background:transparent; padding:8px 10px;
@@ -746,7 +749,8 @@ const store = {
 };
 let S = { me: { ...DEFAULT_ME }, contacts: [] };
 try { const saved = JSON.parse(store.get(KEY) || "null"); if (saved) S = { me: { ...DEFAULT_ME, ...saved.me }, contacts: saved.contacts || [] }; } catch {}
-const save = () => { store.set(KEY, JSON.stringify(S)); syncSoon(); };
+let DEMO = false;   // demo mode (team only): a fresh start for showing the app; nothing is saved anywhere
+const save = () => { if (DEMO) return; store.set(KEY, JSON.stringify(S)); syncSoon(); };
 const WORKER_URL = "https://na-ai.jx2884.workers.dev";
 
 /* ============================================================
@@ -833,7 +837,7 @@ function signInErrorFromUrl() {
 }
 const accountReady = () => !!sb;
 const syncCode = () => TESTING ? "" : store.get(SYNC_KEY) || "";
-const syncOn = () => !!user || !!syncCode();
+const syncOn = () => !DEMO && (!!user || !!syncCode());
 const syncLink = code => location.origin + location.pathname + "#sync=" + code;
 const newSyncCode = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join("");
 const codeFrom = text => ((text || "").toLowerCase().match(/[a-f0-9]{32}/) || [""])[0];
@@ -874,6 +878,7 @@ async function syncPush() {
   } catch (e) { syncErr = e.message; setSync("error"); }
 }
 function useData(d) {
+  if (DEMO) return;
   S = { me: { ...DEFAULT_ME, ...d.me }, contacts: d.contacts || [] };
   if (!S.contacts.some(c => c.id === selected)) selected = null;
   store.set(KEY, JSON.stringify(S)); render();
@@ -1056,12 +1061,13 @@ function acctPic(size = "") {
   return `<span class="acct-pic">${pic ? `<img src="${esc(pic)}" alt="" referrerpolicy="no-referrer" onerror="this.outerHTML=this.dataset.f" data-f="${esc(initials)}">` : initials}${size}</span>`;
 }
 function acctStatus() {
+  if (DEMO) return "Demo mode: nothing is saved";
   return syncState === "error" ? `<span>Couldn't save just now. Your work is safe in this browser.</span><button class="ghost" onclick="syncPush()">Try again</button>`
     : syncState === "saving" ? "Saving…" : "✓ All changes saved to your account";
 }
 function renderAccount() {
   const box = $("acct"); if (!box) return;
-  const mode = !accountReady() ? (syncCode() ? "link" : "local") : user ? "in:" + user.id : "out";
+  const mode = !accountReady() ? (syncCode() ? "link" : "local") : user ? "in:" + user.id + (DEMO ? ":demo" : "") : "out";
   const st = syncState === "error" ? "error" : syncState === "saving" ? "saving" : "";
   if (mode === acctKey) {   // same person: just refresh the status
     box.querySelector(".acct-dot")?.setAttribute("class", "acct-dot " + st);
@@ -1084,6 +1090,7 @@ function renderAccount() {
       <button class="acct-item" onclick="acctGo('d-me')">Profile<small>Your background and goals</small></button>
       <button class="acct-item" onclick="acctGo('d-sync')">Account and data<small>Refresh, sign out, delete your saved copy</small></button>
       <a class="acct-item" href="../privacy/" target="_blank" rel="noopener">Privacy<small>What we keep and who can see it</small></a>
+      ${isOwner() ? `<button class="acct-item" onclick="acctClose();${DEMO ? "exitDemo()" : "enterDemo()"}">${DEMO ? "Exit demo mode" : "Demo mode"}<small>${DEMO ? "Back to your real work" : "Start over like a new user. Nothing is saved."}</small></button>` : ""}
       <hr>
       <button class="acct-item" onclick="acctClose();signOut()">Sign out<small>${esc(user.email || "")}</small></button>`;
   const btn = mode === "out"
@@ -1100,6 +1107,26 @@ function acctClose(focus) { if (!acctOpen) return; acctToggle(false); if (focus)
 function acctGo(id) { acctClose(); openSheet(id); }
 addEventListener("click", e => { if (acctOpen && !e.target.closest("#acct")) acctClose(); });
 addEventListener("keydown", e => { if (e.key === "Escape" && acctOpen) acctClose(true); });
+
+/* Demo mode, for showing the app: only on the owner's account. Starts like a brand-new user
+   (landing page, then setup), and saves nothing: not to the account, not to this browser.
+   Exit (or reload) brings back the real work untouched. */
+const OWNER_EMAILS = ["xf926@nyu.edu"];
+const isOwner = () => !!user && OWNER_EMAILS.includes((user.email || "").toLowerCase());
+let demoHeat = null;
+function enterDemo() {
+  if (!isOwner() || DEMO) return;
+  if (!confirm("Start demo mode? The app will look like it does for a brand-new user. Nothing you do in the demo is saved, and your real work comes back when you exit.")) return;
+  clearTimeout(syncTimer);
+  DEMO = window.wmDemo = true;
+  try { demoHeat = localStorage.getItem(HEAT_KEY); heatState = {}; } catch {}
+  S = { me: { ...DEFAULT_ME }, contacts: [] }; selected = null;
+  document.body.insertAdjacentHTML("beforeend", `<div id="demo-bar" role="status">Demo mode · nothing is saved <button onclick="exitDemo()">Exit demo</button></div>`);
+  renderAccount(); render(); scrollTo(0, 0);
+}
+function demoRestore() { try { demoHeat == null ? localStorage.removeItem(HEAT_KEY) : localStorage.setItem(HEAT_KEY, demoHeat); } catch {} }
+function exitDemo() { demoRestore(); DEMO = false; location.replace(location.pathname); }
+addEventListener("pagehide", () => { if (DEMO) demoRestore(); });
 
 /* Backup file: a copy the student keeps. */
 function exportData() {
@@ -1917,7 +1944,7 @@ if ("IntersectionObserver" in window) {
 <script src="thermo.js?v=2026-12-07q"></script>
 <script src="sound.js?v=2026-12-08a"></script>
 <script src="guide.js?v=2026-12-08s"></script>
-<script src="stats.js?v=2026-12-10a"></script>
+<script src="stats.js?v=2026-12-10b"></script>
 <script>
 /* The Bobcat guides the setup: waves hello, then cheers you on. */
 const _obRender = obRender;
