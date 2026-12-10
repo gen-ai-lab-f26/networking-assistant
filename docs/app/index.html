@@ -768,9 +768,12 @@ try { const saved = JSON.parse(store.get(KEY) || "null"); if (saved) S = { me: {
 let DEMO = false;   // demo mode (team only): a fresh start for showing the app; nothing is saved anywhere
 const save = () => { if (DEMO) return; store.set(KEY, JSON.stringify(S)); syncSoon(); };
 const WORKER_URL = "https://na-ai.jx2884.workers.dev";
-/* Our server checks who's signed in (for the daily draft limit), so AI and lookup calls carry the sign-in token. */
+/* Our server checks who's signed in (for the daily draft limit), so AI and lookup calls carry the sign-in token.
+   Off until the server that allows this header is deployed: the old server would block these calls. */
+const SEND_SIGNIN = false;
 async function authHeaders() {
   const h = { "Content-Type": "application/json" };
+  if (!SEND_SIGNIN) return h;
   try { const t = sb && user && (await sb.auth.getSession()).data.session?.access_token; if (t) h.Authorization = "Bearer " + t; } catch {}
   return h;
 }
