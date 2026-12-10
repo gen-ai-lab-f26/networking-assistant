@@ -39,6 +39,11 @@ async function sendFeedback() {
   try {
     // Google Forms doesn't let us read the reply (no-cors), so a finished request counts as sent.
     await fetch(FEEDBACK_FORM, { method: "POST", mode: "no-cors", body: new URLSearchParams({ [FEEDBACK_FIELD]: feedbackBody() }) });
+    // Also keep a copy in our database, so the manager page can list it. Best effort.
+    if (/\.github\.io$/.test(location.hostname) && !window.wmDemo && typeof SUPABASE_URL === "string")
+      fetch(SUPABASE_URL + "/rest/v1/feedback", { method: "POST", keepalive: true,
+        headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY, "Content-Type": "application/json", Prefer: "return=minimal" },
+        body: JSON.stringify({ message: $("fb-msg").value.trim().slice(0, 4000) }) }).catch(() => {});
     $("fb-msg").value = "";
     note.textContent = "Thanks! We got it.";
     celebrate("Thanks for the feedback!");
