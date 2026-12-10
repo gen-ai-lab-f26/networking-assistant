@@ -30,6 +30,21 @@
   .empty { color:var(--muted); font-size:14px; padding:8px 0; }
   .bar { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; gap:12px; flex-wrap:wrap; }
   .err { color:var(--bad); }
+  h3.sec { font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin:28px 0 10px; }
+  .tile.big { border-color:var(--accent); } .tile.big .n { color:var(--accent); }
+  .tile .s { color:var(--muted); font-size:12px; margin-top:2px; }
+  .hbar { display:grid; grid-template-columns:150px 1fr 70px; gap:8px; align-items:center; font-size:14px; margin:6px 0; }
+  .hbar .track { background:#f1edf7; border-radius:6px; height:18px; overflow:hidden; }
+  .hbar .fill { background:var(--accent); height:100%; border-radius:6px; min-width:2px; }
+  .hbar .v { text-align:right; font-variant-numeric:tabular-nums; }
+  .cols { display:flex; align-items:flex-end; gap:3px; height:120px; padding-top:8px; border-bottom:1px solid var(--line); }
+  .cols .c { flex:1; height:100%; display:flex; flex-direction:column-reverse; min-width:4px; }
+  .cols .c span { display:block; background:var(--accent); border-radius:3px 3px 0 0; }
+  .cols .c span.b2 { background:var(--warm); border-radius:0; }
+  .axis { display:flex; justify-content:space-between; color:var(--muted); font-size:12px; margin-top:4px; }
+  .legend { font-size:12px; color:var(--muted); margin-top:6px; } .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin:0 4px 0 10px; vertical-align:-1px; }
+  .fb { border-bottom:1px solid var(--line); padding:8px 0; font-size:14px; white-space:pre-wrap; } .fb small { color:var(--muted); display:block; }
+  .note { background:#fff7e6; border:1px solid #f3d9a4; border-radius:10px; padding:10px 14px; font-size:14px; margin-bottom:16px; }
 </style>
 </head>
 <body>
@@ -64,9 +79,96 @@ function table(rows, cols, empty = "No data yet.") {
   }</tbody></table>`;
 }
 
+/* Charts: plain bars, no library. */
+function hbars(rows, max) {
+  if (!rows.length) return `<p class="empty">No data yet.</p>`;
+  max = max || Math.max(1, ...rows.map(r => r[1] || 0));
+  return rows.map(([label, v, shown]) => `<div class="hbar"><div>${esc(label)}</div><div class="track"><div class="fill" style="width:${v == null ? 0 : Math.max(0.5, 100 * v / max)}%"></div></div><div class="v">${shown ?? (v == null ? "<5" : fmt(v))}</div></div>`).join("");
+}
+function columns(rows, keyA, keyB, labelA, labelB) {   // daily columns; optional second, stacked series
+  if (!rows || !rows.length) return `<p class="empty">No data yet.</p>`;
+  const max = Math.max(1e-9, ...rows.map(r => (+r[keyA] || 0) + (keyB ? +r[keyB] || 0 : 0)));
+  return `<div class="cols">${rows.map(r => `<div class="c" title="${esc(r.day)}: ${esc(labelA)} ${fmt(r[keyA])}${keyB ? `, ${esc(labelB)} ${fmt(r[keyB])}` : ""}">
+      <span style="height:${100 * (+r[keyA] || 0) / max}%"></span>${keyB ? `<span class="b2" style="height:${100 * (+r[keyB] || 0) / max}%"></span>` : ""}</div>`).join("")}</div>
+    <div class="axis"><span>${esc(rows[0].day)}</span><span>${esc(rows[rows.length - 1].day)}</span></div>
+    ${keyB ? `<div class="legend"><i style="background:var(--accent)"></i>${esc(labelA)}<i style="background:var(--warm)"></i>${esc(labelB)}</div>` : ""}`;
+}
+const money = v => v == null ? "–" : "$" + (+v < 0.01 && +v > 0 ? (+v).toFixed(4) : (+v).toFixed(2));
+const share = (a, b) => b ? Math.round(100 * a / b) + "%" : "–";
+const small = v => v == null ? "<5" : fmt(v);
+
+function insightsHtml(x, d) {
+  if (!x) return `<div class="note">Outcome, AI cost, Apollo.io and fact-check numbers need <code>supabase/insights.sql</code> run once in Supabase.</div>`;
+  const f = x.funnel, ai = x.ai, lk = x.lookups, fc = x.fact_check, rt = x.retention;
+  const students = (+f.signed_up || 0), perStudent = students && ai.cost != null ? +ai.cost / Math.max(1, d.signed_in_recently || students) : null;
+  return `
+    <h3 class="sec">Headline numbers</h3>
+    <div class="tiles">
+      <div class="tile big"><div class="n">${x.reply_rate == null ? "–" : x.reply_rate + "%"}</div><div class="l">Reply rate</div><div class="s">${fmt(x.replies)} replies to ${fmt(x.emails_sent)} emails marked sent (all time)</div></div>
+      <div class="tile big"><div class="n">${fmt(fc.flags)}</div><div class="l">Made-up facts caught</div><div class="s">in ${fmt(fc.flagged)} of ${fmt(fc.drafts_checked)} AI drafts</div></div>
+      <div class="tile big"><div class="n">${money(perStudent)}</div><div class="l">AI cost per active tester</div><div class="s">${money(ai.cost)} total, ${money(ai.avg_cost)} a draft</div></div>
+      <div class="tile big"><div class="n">${share(f.sent || 0, students)}</div><div class="l">Sign-ups who sent an email</div><div class="s">${small(f.sent)} of ${fmt(students)}</div></div>
+      <div class="tile big"><div class="n">${small(rt.active_last_7_days)}</div><div class="l">Testers active this week</div><div class="s">${small(rt.came_back_after_7_days)} came back a week after signing up</div></div>
+      <div class="tile"><div class="n">${fmt(x.chats)}</div><div class="l">Coffee chats</div><div class="s">marked chatted or thanked</div></div>
+    </div>
+
+    <h3 class="sec">Outcomes</h3>
+    <div class="grid">
+      <div class="card"><h2>Funnel</h2><p class="hint">Students at each step, all time. Fewer than 5 shows as &lt;5.</p>
+        ${hbars([["Signed up", f.signed_up], ["Saved work", f.saved_work], ["Finished setup", f.finished_setup], ["Added a contact", f.added_contact],
+                 ["Drafted", f.drafted], ["Sent an email", f.sent], ["Got a reply", f.got_reply]], f.signed_up)}</div>
+      <div class="card"><h2>Contacts by status</h2><p class="hint">${fmt(x.contacts.total)} contacts, ${fmt(x.contacts.avg_per_student)} per student who added any. ${fmt(x.followed_up)} follow-ups done.</p>
+        ${hbars(["new", "drafted", "sent", "replied", "chat_scheduled", "chatted", "thanked"].map(k => [nice(k), x.contacts.by_status[k] || 0]))}</div>
+      <div class="card"><h2>In the last ${days} days</h2><p class="hint">From the dates saved on each contact.</p>
+        ${hbars([["Emails marked sent", x.sent_in_period], ["Replies", x.replies_in_period]])}
+        <p class="hint" style="margin-top:12px">Emails on file: ${fmt(x.contacts.with_email)} of ${fmt(x.contacts.total)} contacts, ${fmt(x.contacts.email_from_apollo)} found with Apollo.io.</p></div>
+      <div class="card"><h2>Details students track</h2><p class="hint">Custom details picked by 5 or more students.</p>
+        ${hbars((x.custom_fields || []).map(r => [r.field, r.students]))}</div>
+      <div class="card"><h2>Coming back</h2><p class="hint">From sign-in records.</p>
+        ${hbars([["After 1 day", rt.came_back_after_1_day], ["After 7 days", rt.came_back_after_7_days], ["Active this week", rt.active_last_7_days]], students)}
+        <p class="hint" style="margin-top:12px">New sign-ups by week</p>${columns((rt.weekly_signups || []).map(r => ({ day: r.week, n: r.signups })), "n")}</div>
+    </div>
+
+    <h3 class="sec">AI drafts (OpenRouter)</h3>
+    <div class="tiles">
+      <div class="tile"><div class="n">${fmt(ai.drafts)}</div><div class="l">Drafts written</div></div>
+      <div class="tile"><div class="n">${money(ai.cost)}</div><div class="l">Cost</div></div>
+      <div class="tile"><div class="n">${ai.avg_seconds ?? "–"}s</div><div class="l">Avg time per draft</div></div>
+      <div class="tile"><div class="n">${fmt(ai.avg_tokens)}</div><div class="l">Avg tokens per draft</div></div>
+      <div class="tile"><div class="n">${fmt(ai.failed)} / ${fmt(ai.retried)}</div><div class="l">Failed / retried</div></div>
+      <div class="tile"><div class="n">${fmt(ai.local_ai)}</div><div class="l">Written by the free backup AI</div></div>
+      <div class="tile"><div class="n">${fmt(ai.limited)}</div><div class="l">Hit the 20-a-day limit</div></div>
+    </div>
+    <div class="card"><h2>Drafts by day</h2>${columns(ai.daily, "drafts")}</div>
+
+    <h3 class="sec">Apollo.io lookups</h3>
+    <div class="tiles">
+      <div class="tile"><div class="n">${fmt(lk.total)}</div><div class="l">Lookups</div><div class="s">${fmt(lk.by_path.email)} find email, ${fmt(lk.by_path.person)} add by link</div></div>
+      <div class="tile"><div class="n">${fmt(lk.credits)}</div><div class="l">Credits used</div><div class="s">${fmt(lk.saved)} saved by reusing a lookup (${share(lk.saved, lk.total)})</div></div>
+      <div class="tile"><div class="n">${share(lk.found, lk.total)}</div><div class="l">Email found</div><div class="s">${fmt(lk.verified)} verified</div></div>
+      <div class="tile"><div class="n">${fmt(lk.limited)}</div><div class="l">Hit a daily limit</div></div>
+      <div class="tile"><div class="n">${fmt(lk.failed)}</div><div class="l">Apollo.io errors</div></div>
+    </div>
+    <div class="grid">
+      <div class="card"><h2>Credits by day</h2>${columns(lk.daily, "credits", "saved", "Credits used", "Reused, no credit")}</div>
+      <div class="card"><h2>Most looked-up firms</h2><p class="hint">Firms with 5 or more lookups. Never the person.</p>
+        ${hbars((lk.top_firms || []).map(r => [r.firm, r.lookups]))}</div>
+    </div>
+
+    <h3 class="sec">Fact check</h3>
+    <div class="card">${hbars([["Clean drafts", fc.clean], ["Drafts with flags", fc.flagged], ["Things flagged", fc.flags], ["\"Allow\" clicks", fc.allowed]])}
+      <p class="hint" style="margin-top:8px">Counted after each new AI draft. "Allow" means the student said a flagged word was fine.</p></div>
+
+    <h3 class="sec">Feedback</h3>
+    <div class="card"><h2>Latest feedback</h2><p class="hint">${fmt(x.feedback_total)} messages sent from the app's Feedback button (older ones are only in the Google Form).</p>
+      ${(x.feedback || []).length ? x.feedback.map(m => `<div class="fb"><small>${esc(new Date(m.at).toLocaleString())}</small>${esc(m.message)}</div>`).join("") : `<p class="empty">No feedback yet.</p>`}</div>
+
+    <h3 class="sec">Usage</h3>`;
+}
+
 async function load() {
   $("main").innerHTML = `<p class="center">Loading…</p>`;
-  const { data, error } = await sb.rpc("admin_stats", { days });
+  const [{ data, error }, ins] = await Promise.all([sb.rpc("admin_stats", { days }), sb.rpc("admin_insights", { days })]);
   if (error) {
     $("main").innerHTML = /not allowed|42501|permission/i.test(error.message + error.code)
       ? `<div class="center"><h2>No access</h2><p>This page is only for the Warmail team. You're signed in as ${esc(user.email)}.</p><p><button onclick="signOut()">Sign out</button></p></div>`
@@ -80,6 +182,7 @@ async function load() {
         · usage numbers are anonymous (one random ID per browser)</div>
       <button onclick="load()">Refresh</button>
     </div>
+    ${insightsHtml(ins.error ? null : ins.data, d)}
     <div class="tiles">
       <div class="tile"><div class="n">${fmt(d.testers)} / ${fmt(d.limit)}</div><div class="l">Tester accounts (all time)</div></div>
       <div class="tile"><div class="n">${fmt(d.signed_in_recently)}</div><div class="l">Testers who signed in</div></div>
@@ -98,6 +201,7 @@ async function load() {
       <div class="card"><h2>Tabs opened</h2><p class="hint">Which contact tabs people look at.</p>
         ${table(d.tabs, [{ h: "Tab", k: "tab", f: nice }, { h: "Opens", k: "uses", num: 1, f: fmt }])}</div>
       <div class="card"><h2>By day</h2><p class="hint">Browsers active and minutes in use each day.</p>
+        ${columns([...(d.daily || [])].reverse(), "minutes")}
         ${table(d.daily, [{ h: "Day", k: "day" }, { h: "Browsers", k: "browsers", num: 1, f: fmt }, { h: "Minutes", k: "minutes", num: 1, f: fmt }])}</div>
       <div class="card"><h2>Waitlist</h2><p class="hint">People who found us full and asked for a spot. Email only if they chose to leave one.</p>
         ${table(d.waitlist, [{ h: "When", k: "at", f: v => esc(new Date(v).toLocaleString()) }, { h: "Email", k: "email", f: v => v ? esc(v) : `<span class="empty">not given</span>` }], "No requests yet.")}</div>
