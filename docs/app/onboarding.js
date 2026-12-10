@@ -50,6 +50,13 @@ function findGpa(text) {
   return m ? m[1] : "";
 }
 
+/* Custom details: same names keep their saved case (and so their saved values). */
+function mergeFields(old, picked) {
+  const keep = new Map(old.map(f => [f.toLowerCase(), f]));
+  return [...new Map(picked.map(f => f.trim()).filter(Boolean).map(f => [f.toLowerCase(), keep.get(f.toLowerCase()) || f])).values()];
+}
+/* Details students can track on every contact. Lowercase, to match the saved field names. */
+const FIELD_OPTIONS = ["how we met", "title", "hobby", "hometown", "school or club", "mutual connection", "referral"];
 function obChips(name, options, chosen) {
   const lower = chosen.map(s => s.toLowerCase());
   return options.map(o => `<label class="chip"><input type="checkbox" name="${name}" value="${esc(o)}" ${lower.includes(o.toLowerCase()) ? "checked" : ""}> ${esc(o)}</label>`).join("");
@@ -71,7 +78,11 @@ function obRender() {
     <div class="ob-q" data-beat="2"${obBeat < 2 ? " hidden" : ""}><h2 class="ob-ask">Where do you want to work?</h2>
       <label>Pick all that fit</label><div class="chips">${obChips("ob-loc", LOCATION_OPTIONS, me.locations || [])}</div>
       <label>Other locations (comma separated)</label><input id="ob-loc-other" value="${esc(obOthers(LOCATION_OPTIONS, me.locations || []))}" placeholder="e.g. Singapore">
-      <p class="muted">Contacts who work in these roles rank higher in "Who to contact next".</p></div>`;
+      <p class="muted">Contacts who work in these roles rank higher in "Who to contact next".</p></div>
+    <div class="ob-q" data-beat="3"${obBeat < 3 ? " hidden" : ""}><h2 class="ob-ask">What do you want to remember about each person?</h2>
+      <label>Pick all that fit</label><div class="chips">${obChips("ob-field", FIELD_OPTIONS, me.custom_fields || [])}</div>
+      <label>Other details (comma separated)</label><input id="ob-field-other" value="${esc(obOthers(FIELD_OPTIONS, me.custom_fields || []))}" placeholder="e.g. alma mater, best time to call">
+      <p class="muted">These show on every contact, so you can fill them in after a chat. Drafts use what you fill in, like how you met.</p></div>`;
   if (obStep === 1) body = `
     <h2 class="ob-ask">Add your resume</h2>
     <p class="muted" style="margin-top:0">We use it so drafts can mention your real experience, school and GPA, and so the fact check accepts them. The file is read in this browser. Only its text is kept, with the rest of your work (and in your account, if you sign in).</p>
@@ -92,7 +103,7 @@ function obRender() {
     <p id="ob-about-msg" class="msg"></p>`;
   $("ob-body").innerHTML = `<div class="ob-steps">${dots}</div>${body}`;
   $("ob-back").hidden = obStep === 0 && obBeat === 0;
-  $("ob-next").textContent = obStep === 2 ? "Done" : obStep === 0 && obBeat < 2 ? "Continue" : "Next";
+  $("ob-next").textContent = obStep === 2 ? "Done" : obStep === 0 && obBeat < OB_LAST_BEAT ? "Continue" : "Next";
   if (obStep === 1) $("ob-file").onchange = e => obReadFile(e.target.files[0]);
   if (obStep === 2) obAboutCheck();
   // Animate the newest question once the dialog has finished drawing (the guide bubble is added after this).
@@ -107,7 +118,8 @@ function obRender() {
    Each question types itself out with a blinking caret, then its answers fade in one by one
    (chips pop in with a small stagger). Shown once per question; going Back or editing later
    shows everything at once. Reduced motion: no typing, no fading. */
-let obBeat = 2, obAnimate = false, obRun = 0;
+const OB_LAST_BEAT = 3;   // step 1 asks: name, roles, cities, details to track
+let obBeat = OB_LAST_BEAT, obAnimate = false, obRun = 0;
 function obPlay(box, animate) {
   const h = box.querySelector(".ob-ask"); if (!h) return;
   if (h.dataset.ask === "roles") {
@@ -165,6 +177,7 @@ function obCollect() {
     me.target_roles = [...new Map(roles.map(r => [r.toLowerCase(), r])).values()];
     const locs = [...obPicked("ob-loc"), ...list($("ob-loc-other").value)];
     me.locations = [...new Map(locs.map(r => [r.toLowerCase(), r])).values()];
+    me.custom_fields = mergeFields(me.custom_fields || [], [...obPicked("ob-field"), ...list($("ob-field-other").value)]);
   }
   if (obStep === 1) { me.resume_text = $("ob-resume").value.trim(); me.gpa = $("ob-gpa").value.trim(); }
   if (obStep === 2) me.about_me = $("ob-about").value.trim();
@@ -222,21 +235,21 @@ async function obCopy() {
 function obNext() {
   if (obStep === 2 && !obAboutCheck()) return;
   obCollect();
-  if (obStep === 0 && obBeat < 2) { obBeat++; obAnimate = true; obRender(); return; }   // next question in step 1
+  if (obStep === 0 && obBeat < OB_LAST_BEAT) { obBeat++; obAnimate = true; obRender(); return; }   // next question in step 1
   if (obStep < 2) { obStep++; obAnimate = !OB_STEPS[obStep][2](S.me); obRender(); return; }
   S.me.onboarded = true; obClose();
 }
 function obBack() {
   obCollect();
   if (obStep === 0 && obBeat > 0) { obBeat--; obRender(); return; }
-  obStep = Math.max(0, obStep - 1); obBeat = 2; obRender();
+  obStep = Math.max(0, obStep - 1); obBeat = OB_LAST_BEAT; obRender();
 }
 function obSkip() { if (obStep === 2 && isOurPrompt($("ob-about").value)) $("ob-about").value = ""; obCollect(); S.me.onboarded = true; obClose(); }
 function obClose() { $("ob").hidden = true; update(); }
 function openOnboarding(step = 0) {
   // First time through: one question at a time, typed out. Editing later: everything at once.
   const fresh = !OB_STEPS[step][2](S.me);
-  obStep = step; obBeat = step === 0 && fresh ? 0 : 2; obAnimate = fresh;
+  obStep = step; obBeat = step === 0 && fresh ? 0 : OB_LAST_BEAT; obAnimate = fresh;
   $("ob").hidden = false; obRender();
 }
 
@@ -308,6 +321,7 @@ function obSummary() {
     const check = (name, pass, detail) => out.push(`${pass ? "PASS" : "FAIL"}  ${name}${pass ? "" : "  " + JSON.stringify(detail)}`);
     check("Setup finds the GPA in a resume", findGpa("Education\nNYU Stern, BS Finance, May 2028\nGPA: 3.85/4.0") === "3.85", findGpa("GPA: 3.85/4.0"));
     check("Setup catches our own prompt pasted as the answer", isOurPrompt(ABOUT_ME_PROMPT) && !isOurPrompt("I'm a sophomore at NYU Stern studying finance."));
+    check("Details keep their saved names when re-picked in another case", JSON.stringify(mergeFields(["how we met", "Hobby"], ["How we met", "hobby", "hometown", " "])) === JSON.stringify(["how we met", "Hobby", "hometown"]), mergeFields(["how we met", "Hobby"], ["How we met", "hobby", "hometown"]));
     check("Setup finds no GPA when there is none", findGpa("NYU Stern, BS Finance, 2028") === "", findGpa("NYU Stern, BS Finance, 2028"));
     const t = $("tests"), m = t.textContent.match(/(\d+) of (\d+) checks passed$/);
     const passed = out.filter(l => l.startsWith("PASS")).length;
