@@ -31,10 +31,18 @@ Everything stays in your browser: your profile, resume text, contacts and notes.
 
 To see what helps and what doesn't, the app counts how it's used. It's anonymous and on by default; turn it off any time in **Settings → Usage stats**. If your browser sends a "do not track" or Global Privacy Control signal, it starts off.
 
-- **What we count:** which features are used (for example Write my email, Copy email, Mark sent), minutes the app is open and in use, which email tone you pick, and, when you copy or open a draft in mail, what share of the AI's draft you changed (a percentage) and how many times you edited it.
+- **What we count:** which features are used (for example Write my email, Copy email, Mark sent), how many things the fact check flagged in each AI draft (a number, not the words), whether the free backup AI wrote a draft, minutes the app is open and in use, which email tone you pick, and, when you copy or open a draft in mail, what share of the AI's draft you changed (a percentage) and how many times you edited it.
 - **What we never collect:** your name, email address or Google account, your contacts or anything about them, your notes, your resume, or the text of any email or draft.
 - **How it stays anonymous:** each browser gets a random ID that isn't linked to your account, and it changes when you sign out. The database only accepts our fixed list of event names and short labels, so it can't store free text.
 - **Who sees it:** only our two-person team, as totals and averages, to improve Warmail.
+
+## Totals for the team
+
+To see whether Warmail works, our two-person team sees a few totals across all accounts. Only totals are shown, never anyone's contacts, notes, resume or emails, and any count of fewer than 5 students is hidden.
+
+- **From saved work:** how many contacts there are, how many are marked sent, replied or chatted, and which tracked details (like "how we met") are picked.
+- **From our server:** for each AI draft, how long it took and what it cost; for each lookup, whether an email was found and which firm was looked up. Never the person's name, the email text, or who asked.
+- **Feedback:** a message you send with the Feedback button is also kept in our database, so we can read it in one place.
 
 ## Tester waitlist
 
