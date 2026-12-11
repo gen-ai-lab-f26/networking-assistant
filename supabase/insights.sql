@@ -29,6 +29,7 @@ create table if not exists public.server_events (
 create index if not exists server_events_created_at on public.server_events (created_at);
 alter table public.server_events enable row level security;   -- no policies: only the service key writes
 revoke all on public.server_events from anon, authenticated;
+grant insert on public.server_events to service_role;   -- the Cloudflare worker writes with the service key
 
 -- 2. Fact checks and the free backup AI: new anonymous event names for usage_events.
 --    fact_check: label clean/flagged, n = how many flags. check_allow: someone clicked "allow".
