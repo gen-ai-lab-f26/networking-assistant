@@ -60,6 +60,7 @@ revoke all on function public.hide_small(bigint) from public, anon, authenticate
 -- 5. The numbers. Same access rule as admin_stats(): only emails in public.admins.
 create or replace function public.admin_insights(days int default 30)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
+#variable_conflict use_column   -- server_events has a column named "found", which is also a PL/pgSQL variable
 declare
   since timestamptz := now() - make_interval(days => greatest(1, least(days, 365)));
 begin
