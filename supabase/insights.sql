@@ -33,11 +33,12 @@ grant insert on public.server_events to service_role;   -- the Cloudflare worker
 
 -- 2. Fact checks and the free backup AI: new anonymous event names for usage_events.
 --    fact_check: label clean/flagged, n = how many flags. check_allow: someone clicked "allow".
+--    fact_flag: label = what kind was flagged (name, title, order or word), n = how many. Never the words.
 --    local_ai: the app's AI didn't answer, so the free one on the student's computer wrote the draft.
 alter table public.usage_events drop constraint if exists usage_events_event_check;
 alter table public.usage_events add constraint usage_events_event_check check (event in
   ('visit', 'active_minute', 'feature', 'tab', 'tone_used', 'tone_switch', 'draft_used',
-   'fact_check', 'check_allow', 'local_ai'));
+   'fact_check', 'check_allow', 'local_ai', 'fact_flag'));
 
 -- 3. Feedback from the app's Feedback button (it still goes to the Google Form too).
 create table if not exists public.feedback (
@@ -67,7 +68,7 @@ begin
   end if;
   return (
   with
-  ud as (select data from public.user_data),
+  ud as (select user_id, data from public.user_data),
   c as (select x from ud, jsonb_array_elements(coalesce(ud.data->'contacts', '[]'::jsonb)) as x),
   per_student as (
     select coalesce(jsonb_array_length(data->'contacts'), 0) as n,
@@ -83,7 +84,7 @@ begin
   sent as (select x from c where x->>'status' not in ('new', 'drafted')),
   d as (select * from public.server_events where kind = 'draft' and created_at >= since),
   l as (select * from public.server_events where kind = 'lookup' and created_at >= since),
-  fc as (select * from public.usage_events where event in ('fact_check', 'check_allow', 'local_ai') and created_at >= since),
+  fc as (select * from public.usage_events where event in ('fact_check', 'check_allow', 'local_ai', 'fact_flag') and created_at >= since),
   small as (select 5 as k)
   select jsonb_build_object(
     'since', since,
@@ -167,6 +168,71 @@ begin
     -- Feedback (newest 30)
     'feedback', coalesce((select jsonb_agg(jsonb_build_object('at', created_at, 'message', message) order by created_at desc) from (
         select * from public.feedback order by created_at desc limit 30) t), '[]'::jsonb),
+    -- Follow-ups: emails marked sent over a week ago, and whether the student followed up.
+    'followups', jsonb_build_object(
+      'due',    (select count(*) from c where nullif(x->>'sent_at', '')::timestamptz < now() - interval '7 days'),
+      'done',   (select count(*) from c where x ? 'followed_up_at'),
+      'missed', (select count(*) from c where x->>'status' = 'sent' and not x ? 'followed_up_at'
+                   and nullif(x->>'sent_at', '')::timestamptz < now() - interval '7 days')
+    ),
+    -- How contacts were added: form, link, paste, csv or sample. Older contacts have no mark ("before tracking").
+    'added_via', coalesce((select jsonb_object_agg(v, n) from (
+        select coalesce(nullif(x->>'added_via', ''), 'before tracking') as v, count(*) as n from c group by 1) t), '{}'::jsonb),
+    -- Activation: students who marked an email sent within 7 days of signing up.
+    'activated_in_week', (select public.hide_small(count(*)) from auth.users u join ud on ud.user_id = u.id
+        where exists (select 1 from jsonb_array_elements(coalesce(ud.data->'contacts', '[]'::jsonb)) y
+                      where nullif(y->>'sent_at', '')::timestamptz <= u.created_at + interval '7 days')),
+    -- The last 30 days, whatever the page's date filter: for cost per student per month.
+    'month', jsonb_build_object(
+      'ai_cost', (select round(coalesce(sum(cost), 0), 4) from public.server_events
+                  where kind = 'draft' and created_at >= now() - interval '30 days'),
+      'drafts',  (select count(*) from public.server_events where kind = 'draft' and ok and created_at >= now() - interval '30 days'),
+      'credits', (select count(*) from public.server_events where kind = 'lookup' and ok and not saved and not limited
+                  and created_at >= now() - interval '30 days'),
+      -- Credits by day for the last 45 days: the page adds them up from the start of Apollo.io's billing cycle.
+      'credit_days', coalesce((select jsonb_agg(jsonb_build_object('day', day, 'credits', n) order by day) from (
+          select date(created_at) as day, count(*) as n from public.server_events
+          where kind = 'lookup' and ok and not saved and not limited and created_at >= now() - interval '45 days' group by 1) t), '[]'::jsonb),
+      'active', (select count(*) from auth.users where last_sign_in_at >= now() - interval '30 days')
+    ),
+    -- What the fact check flagged, by kind, in the date range.
+    'fact_flags', coalesce((select jsonb_object_agg(label, n) from (
+        select label, sum(n) as n from fc where event = 'fact_flag' and label is not null group by 1) t), '{}'::jsonb),
+    -- Roles of the people students add, grouped from their titles. Groups with 5 or more contacts.
+    'roles', coalesce((select jsonb_agg(jsonb_build_object('role', r, 'contacts', n) order by n desc) from (
+        select case
+          when p ~ '(managing director|\mmd\M)' then 'Managing director'
+          when p ~ '\mpartner\M' then 'Partner'
+          when p ~ '(vice president|\mvp\M|\msvp\M|\mevp\M)' then 'Vice president'
+          when p ~ '\mdirector\M' then 'Director'
+          when p ~ '\mprincipal\M' then 'Principal'
+          when p ~ '\massociate\M' then 'Associate'
+          when p ~ '\manalyst\M' then 'Analyst'
+          when p ~ '\mconsultant\M' then 'Consultant'
+          when p ~ '(recruit|talent)' then 'Recruiter'
+          when p ~ '\mintern(ship)?\M' then 'Intern'
+          when p ~ '(founder|\mceo\M|\mcfo\M|\mcoo\M|\mchief\M|president)' then 'Founder or executive'
+          when p ~ '(engineer|developer)' then 'Engineer'
+          when p ~ '\mmanager\M' then 'Manager'
+          else 'Other' end as r, count(*) as n
+        from (select lower(x->>'position') as p from c where coalesce(x->>'position', '') <> '') t0
+        group by 1 having count(*) >= (select k from small)) t), '[]'::jsonb),
+    -- Feedback themes, from words in each message. One message can fit more than one theme.
+    'feedback_themes', coalesce((select jsonb_agg(jsonb_build_object('theme', theme, 'messages', n) order by n desc) from (
+        select theme, count(*) as n from public.feedback f, lateral (values
+          ('Bugs', lower(f.message) ~ '(bug|error|broken|crash|not work|doesn.t work|didn.t work|stuck|glitch)'),
+          ('Drafts', lower(f.message) ~ '(draft|\mtone|writ|subject line|wording)'),
+          ('Finding emails', lower(f.message) ~ '(apollo|lookup|look up|find (an |the |their )?email|email address)'),
+          ('Sign-in', lower(f.message) ~ '(sign in|sign-in|login|log in|account|password)'),
+          ('Speed', lower(f.message) ~ '(slow|speed|loading|takes (too )?long|\mlag)'),
+          ('Design and clarity', lower(f.message) ~ '(design|layout|color|colour|confus|unclear|hard to|button|font)'),
+          ('Ideas', lower(f.message) ~ '(wish|would be (nice|great|cool)|feature|could you|you should|please add|add a|idea)')
+        ) th(theme, hit) where hit group by 1) t), '[]'::jsonb),
+    -- Server health by day: everything our server logged (drafts and lookups), failures and limit hits.
+    'health', coalesce((select jsonb_agg(jsonb_build_object('day', day, 'requests', n, 'failed', bad, 'limited', lim) order by day) from (
+        select date(created_at) as day, count(*) as n, count(*) filter (where not ok and not limited) as bad,
+               count(*) filter (where limited) as lim
+        from public.server_events where created_at >= since group by 1) t), '[]'::jsonb),
     'feedback_total', (select count(*) from public.feedback)
   ));
 end $$;

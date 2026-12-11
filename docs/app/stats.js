@@ -119,7 +119,17 @@
     try {
       const n = current();
       if (n && n.draft && n.draft.at !== before && typeof lastCheck !== "undefined" && lastCheck)
+      {
         track("fact_check", lastCheck.ok ? "clean" : "flagged", null, (lastCheck.flags || []).length);
+        // What kind of thing was flagged (a kind only, never the words): a name, firm or school; a job title;
+        // known names in the wrong order; or another unknown word.
+        const kinds = {};
+        for (const f of lastCheck.flags || []) {
+          const k = f.kind === "title" ? "title" : f.kind === "order" ? "order" : f.likelyName ? "name" : "word";
+          kinds[k] = (kinds[k] || 0) + 1;
+        }
+        for (const [k, n] of Object.entries(kinds)) track("fact_flag", k, null, n);
+      }
     } catch {}
     return out;
   };

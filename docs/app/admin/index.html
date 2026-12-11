@@ -66,6 +66,20 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const fmt = n => n == null ? "–" : Number(n).toLocaleString();
 const nice = s => String(s || "").replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
 let user = null, days = 30;
+/* Facts the database can't see. Update these by hand when they change. */
+const APOLLO = { plan: "Free", credits: 195, cycleDay: 6, perCredit: 0, basicPerCredit: 65 / 2500 };   // lead credits a month; cycle starts on the 6th
+const GOOGLE_SIGNIN = { status: "In production", checked: "Dec 11, 2026",
+  url: "https://console.cloud.google.com/auth/audience?project=networking-assistant-517019" };
+const FLAG_KINDS = { name: "Name, firm or school", title: "Job title", order: "Known names in the wrong order", word: "Other unknown word" };
+const ADDED_VIA = { form: "Typed in (+ Contact)", link: "One LinkedIn link", paste: "Pasted a results page", csv: "LinkedIn CSV",
+  sample: "Sample contacts", "before tracking": "Before we tracked this" };
+/* Credits our server used since the start of Apollo.io's current billing cycle. */
+function cycleCredits(m) {
+  const now = new Date(), start = new Date(now.getFullYear(), now.getMonth(), APOLLO.cycleDay);
+  if (start > now) start.setMonth(start.getMonth() - 1);
+  const from = start.toISOString().slice(0, 10);
+  return { from: start, used: (m.credit_days || []).filter(r => String(r.day) >= from).reduce((a, r) => a + (+r.credits || 0), 0) };
+}
 
 function signIn() {
   sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } });
@@ -100,14 +114,18 @@ const small = v => v == null ? "<5" : fmt(v);
 function insightsHtml(x, d) {
   if (!x) return `<div class="note">Outcome, AI cost, Apollo.io and fact-check numbers need <code>supabase/insights.sql</code> run once in Supabase.</div>`;
   const f = x.funnel, ai = x.ai, lk = x.lookups, fc = x.fact_check, rt = x.retention;
-  const students = (+f.signed_up || 0), perStudent = students && ai.cost != null ? +ai.cost / Math.max(1, d.signed_in_recently || students) : null;
+  const students = (+f.signed_up || 0);
+  const m = x.month || {}, fu = x.followups || {}, cyc = cycleCredits(m);
+  const apolloMonth = (+m.credits || 0) * APOLLO.perCredit, aiMonth = +m.ai_cost || 0;
+  const perStudent = m.active ? (aiMonth + apolloMonth) / m.active : null;
+  const perStudentBasic = m.active ? (aiMonth + (+m.credits || 0) * APOLLO.basicPerCredit) / m.active : null;
   return `
     <h3 class="sec">Headline numbers</h3>
     <div class="tiles">
       <div class="tile big"><div class="n">${x.reply_rate == null ? "–" : x.reply_rate + "%"}</div><div class="l">Reply rate</div><div class="s">${fmt(x.replies)} replies to ${fmt(x.emails_sent)} emails marked sent (all time)</div></div>
       <div class="tile big"><div class="n">${fmt(fc.flags)}</div><div class="l">Made-up facts caught</div><div class="s">in ${fmt(fc.flagged)} of ${fmt(fc.drafts_checked)} AI drafts</div></div>
-      <div class="tile big"><div class="n">${money(perStudent)}</div><div class="l">AI cost per active tester</div><div class="s">${money(ai.cost)} total, ${money(ai.avg_cost)} a draft</div></div>
-      <div class="tile big"><div class="n">${share(f.sent || 0, students)}</div><div class="l">Sign-ups who sent an email</div><div class="s">${small(f.sent)} of ${fmt(students)}</div></div>
+      <div class="tile big"><div class="n">${money(perStudent)}</div><div class="l">Cost per active student a month</div><div class="s">Last 30 days: AI ${money(aiMonth)} + Apollo.io ${money(apolloMonth)} (${esc(APOLLO.plan)} plan), ${fmt(m.active)} students signed in. ${money(perStudentBasic)} on Apollo.io Basic.</div></div>
+      <div class="tile big"><div class="n">${x.activated_in_week === undefined ? "–" : share(x.activated_in_week || 0, students)}</div><div class="l">Sent a first email within a week</div><div class="s">${small(x.activated_in_week)} of ${fmt(students)} sign-ups. ${small(f.sent)} have sent one at any time.</div></div>
       <div class="tile big"><div class="n">${small(rt.active_last_7_days)}</div><div class="l">Testers active this week</div><div class="s">${small(rt.came_back_after_7_days)} came back a week after signing up</div></div>
       <div class="tile"><div class="n">${fmt(x.chats)}</div><div class="l">Coffee chats</div><div class="s">marked chatted or thanked</div></div>
     </div>
@@ -122,6 +140,12 @@ function insightsHtml(x, d) {
       <div class="card"><h2>In the last ${days} days</h2><p class="hint">From the dates saved on each contact.</p>
         ${hbars([["Emails marked sent", x.sent_in_period], ["Replies", x.replies_in_period]])}
         <p class="hint" style="margin-top:12px">Emails on file: ${fmt(x.contacts.with_email)} of ${fmt(x.contacts.total)} contacts, ${fmt(x.contacts.email_from_apollo)} found with Apollo.io.</p></div>
+      <div class="card"><h2>Follow-ups</h2><p class="hint">Emails marked sent more than a week ago. "Missed" means still waiting on a reply with no follow-up marked.</p>
+        ${hbars([["Due (sent over a week ago)", fu.due], ["Followed up", fu.done], ["Missed", fu.missed]])}</div>
+      <div class="card"><h2>How contacts were added</h2><p class="hint">All contacts, all time.</p>
+        ${hbars(Object.entries(x.added_via || {}).sort((a, b) => b[1] - a[1]).map(([k, n]) => [ADDED_VIA[k] || nice(k), n]))}</div>
+      <div class="card"><h2>Roles of the people students add</h2><p class="hint">Grouped from each contact's title. Groups with 5 or more contacts.</p>
+        ${hbars((x.roles || []).map(r => [r.role, r.contacts]))}</div>
       <div class="card"><h2>Details students track</h2><p class="hint">Custom details picked by 5 or more students.</p>
         ${hbars((x.custom_fields || []).map(r => [r.field, r.students]))}</div>
       <div class="card"><h2>Coming back</h2><p class="hint">From sign-in records.</p>
@@ -146,6 +170,7 @@ function insightsHtml(x, d) {
       <div class="tile"><div class="n">${fmt(lk.total)}</div><div class="l">Lookups</div><div class="s">${fmt(lk.by_path.email)} find email, ${fmt(lk.by_path.person)} add by link</div></div>
       <div class="tile"><div class="n">${fmt(lk.credits)}</div><div class="l">Credits used</div><div class="s">${fmt(lk.saved)} saved by reusing a lookup (${share(lk.saved, lk.total)})</div></div>
       <div class="tile"><div class="n">${share(lk.found, lk.total)}</div><div class="l">Email found</div><div class="s">${fmt(lk.verified)} verified</div></div>
+      <div class="tile"><div class="n">${fmt(cyc.used)} / ${fmt(APOLLO.credits)}</div><div class="l">Credits this cycle (${esc(APOLLO.plan)} plan)</div><div class="s">Since ${esc(cyc.from.toLocaleDateString(undefined, { month: "short", day: "numeric" }))}, used by our server. Apollo.io's own count also includes anything used outside Warmail.</div></div>
       <div class="tile"><div class="n">${fmt(lk.limited)}</div><div class="l">Hit a daily limit</div></div>
       <div class="tile"><div class="n">${fmt(lk.failed)}</div><div class="l">Apollo.io errors</div></div>
     </div>
@@ -156,12 +181,26 @@ function insightsHtml(x, d) {
     </div>
 
     <h3 class="sec">Fact check</h3>
-    <div class="card">${hbars([["Clean drafts", fc.clean], ["Drafts with flags", fc.flagged], ["Things flagged", fc.flags], ["\"Allow\" clicks", fc.allowed]])}
-      <p class="hint" style="margin-top:8px">Counted after each new AI draft. "Allow" means the student said a flagged word was fine.</p></div>
+    <div class="grid">
+      <div class="card">${hbars([["Clean drafts", fc.clean], ["Drafts with flags", fc.flagged], ["Things flagged", fc.flags], ["\"Allow\" clicks", fc.allowed]])}
+        <p class="hint" style="margin-top:8px">Counted after each new AI draft. "Allow" means the student said a flagged word was fine.</p></div>
+      <div class="card"><h2>What was flagged</h2><p class="hint">By kind, never the words. Counted from Dec 11. A capitalized title, like "Vice President", counts as a name.</p>
+        ${hbars(Object.entries(x.fact_flags || {}).sort((a, b) => b[1] - a[1]).map(([k, n]) => [FLAG_KINDS[k] || nice(k), n]))}</div>
+    </div>
 
     <h3 class="sec">Feedback</h3>
+    <div class="card"><h2>Themes</h2><p class="hint">From words in each message; one message can fit more than one theme.</p>
+      ${hbars((x.feedback_themes || []).map(r => [r.theme, r.messages]))}</div>
     <div class="card"><h2>Latest feedback</h2><p class="hint">${fmt(x.feedback_total)} messages sent from the app's Feedback button (older ones are only in the Google Form).</p>
       ${(x.feedback || []).length ? x.feedback.map(m => `<div class="fb"><small>${esc(new Date(m.at).toLocaleString())}</small>${esc(m.message)}</div>`).join("") : `<p class="empty">No feedback yet.</p>`}</div>
+
+    <h3 class="sec">Setup and server health</h3>
+    <div class="grid">
+      <div class="card"><h2>Google sign-in</h2><p class="hint">Set in Google Cloud. If it goes back to "Testing", only listed test users can sign in.</p>
+        <div class="tile${GOOGLE_SIGNIN.status === "In production" ? "" : " big"}"><div class="n" style="font-size:20px">${esc(GOOGLE_SIGNIN.status)}</div><div class="l">Checked ${esc(GOOGLE_SIGNIN.checked)}. <a href="${GOOGLE_SIGNIN.url}" target="_blank" rel="noopener">Check now</a></div></div></div>
+      <div class="card"><h2>Server requests by day</h2><p class="hint">Drafts and lookups our server handled. ${fmt((x.health || []).reduce((a, r) => a + (+r.failed || 0), 0))} failed and ${fmt((x.health || []).reduce((a, r) => a + (+r.limited || 0), 0))} hit a daily limit in this range.</p>
+        ${columns((x.health || []).map(r => ({ day: r.day, ok: r.requests - r.failed - r.limited, bad: +r.failed + +r.limited })), "ok", "bad", "Worked", "Failed or limited")}</div>
+    </div>
 
     <h3 class="sec">Usage</h3>`;
 }

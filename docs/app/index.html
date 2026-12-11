@@ -560,6 +560,8 @@ function newContact(fields = {}) {
   for (const [k, v] of Object.entries(fields)) if (k in c && v != null) c[k] = typeof v === "string" ? v.trim() : v;
   return c;
 }
+/* Where a contact came from (form, link, paste, csv or sample), counted as a total on the manager page. */
+const addedVia = (list, how) => { list.forEach(c => { c.added_via = how; }); return list; };
 function profileForCheck(c) {
   return [fullName(c), c.company, c.position, c.profile_text, ...Object.values(c.custom || {}).map(String)].filter(Boolean).join("\n");
 }
@@ -1615,7 +1617,7 @@ function draftTopPick() {
   pick(top.id); setTab("draft"); $("detail").scrollIntoView({ behavior: RM ? "auto" : "smooth" });
 }
 function loadSample() {
-  const [merged, added] = mergeImported(S.contacts, parseLinkedinCsv(SAMPLE_CSV));
+  const [merged, added] = mergeImported(S.contacts, addedVia(parseLinkedinCsv(SAMPLE_CSV), "sample"));
   S.contacts = merged; closeSheet(); update();
   celebrate(added ? `Added ${added} sample contacts. They're made up.` : "Samples already added.");
 }
@@ -1654,6 +1656,7 @@ function addContact() {
     position: $("n-position").value, email: $("n-email").value, profile_text: $("n-profile").value,
     linkedin_url: normLi($("n-linkedin").value) });
   if (!fullName(c)) { alert("Add at least a name."); return; }
+  c.added_via = "form";
   S.contacts.push(c);
   ["n-first", "n-last", "n-company", "n-position", "n-email", "n-linkedin", "n-profile"].forEach(id => $(id).value = ""); $("n-fill-msg").textContent = "";
   closeSheet(); update(); pick(c.id); celebrate(`${nameOf(c)} added.`);
@@ -1661,7 +1664,7 @@ function addContact() {
 async function importCsv() {
   const file = $("csv").files[0]; if (!file) return;
   try {
-    const imported = parseLinkedinCsv(await file.text());
+    const imported = addedVia(parseLinkedinCsv(await file.text()), "csv");
     const [merged, added] = mergeImported(S.contacts, imported);
     S.contacts = merged; update();
     $("import-msg").textContent = `Added ${added}, skipped ${imported.length - added} already saved.`;
@@ -1994,14 +1997,14 @@ if ("IntersectionObserver" in window) {
 } else document.querySelectorAll(".reveal").forEach(el => el.classList.add("in"));
 </script>
 <script src="onboarding.js?v=2026-12-10c"></script>
-<script src="suggest.js?v=2026-12-07w"></script>
+<script src="suggest.js?v=2026-12-11a"></script>
 <script src="ai.js?v=2026-12-10a"></script>
 <script src="tracker.js?v=2026-12-07w"></script>
 <script src="feedback.js?v=2026-12-10a"></script>
 <script src="thermo.js?v=2026-12-07q"></script>
 <script src="sound.js?v=2026-12-08a"></script>
 <script src="guide.js?v=2026-12-08s"></script>
-<script src="stats.js?v=2026-12-10c"></script>
+<script src="stats.js?v=2026-12-11a"></script>
 <script>
 /* The Bobcat guides the setup: waves hello, then cheers you on. */
 const _obRender = obRender;

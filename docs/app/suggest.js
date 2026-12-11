@@ -172,9 +172,9 @@ function addFromPaste() {
   const box = $("li-paste"), say = t => { if ($("li-msg")) $("li-msg").textContent = t; };
   const found = parsePeoplePaste(box.value, pastedLinks);
   if (!found.length) { say("We couldn't find any people in that. Copy the whole results page (Cmd+A, then Cmd+C) and paste again."); return; }
-  const contacts = found.map(p => Object.assign(newContact({ first_name: p.first_name, last_name: p.last_name, position: p.position, company: p.company,
+  const contacts = addedVia(found.map(p => Object.assign(newContact({ first_name: p.first_name, last_name: p.last_name, position: p.position, company: p.company,
     linkedin_url: p.linkedin_url,
-    profile_text: [p.headline, p.location, p.summary].filter(Boolean).join("\n") }), p.degree ? { degree: p.degree } : {}));
+    profile_text: [p.headline, p.location, p.summary].filter(Boolean).join("\n") }), p.degree ? { degree: p.degree } : {})), "paste");
   const [merged, added] = mergeImported(S.contacts, contacts);
   S.contacts = merged; pastedLinks = {}; update();
   say(`Found ${found.length} people, added ${added}${found.length - added ? ` (${found.length - added} already saved)` : ""}.`);
@@ -192,6 +192,7 @@ async function addFromLink() {
   const f = personFields(p, url), c = newContact(f);
   if (c.email) { c.email_source = "apollo"; c.email_status = f.email_status; }
   if (!fullName(c)) c.first_name = "LinkedIn contact";
+  c.added_via = "link";
   S.contacts.push(c); update(); pick(c.id);
   say(p ? `Added <b>${esc(nameOf(c))}</b>${c.position ? `, ${esc(c.position)}` : ""}${c.company ? ` at ${esc(c.company)}` : ""}${c.email ? ", with their work email" : ""}.`
         : `Added <b>${esc(nameOf(c))}</b> from the link. ${err ? esc(err) + " " : "Apollo.io didn't have more on them. "}Paste their profile in the Profile tab to fill in the rest.`);
@@ -238,7 +239,7 @@ async function liAttach(file) {
   say("Reading…");
   try {
     const text = /\.zip$/i.test(file.name) ? await csvFromZip(await file.arrayBuffer()) : await file.text();
-    const imported = parseLinkedinCsv(text);
+    const imported = addedVia(parseLinkedinCsv(text), "csv");
     const [merged, added] = mergeImported(S.contacts, imported);
     S.contacts = merged; S.me.linkedin_imported = { at: nowIso(), count: imported.length }; update();
     celebrate(added ? `${added} connections added. Fill in a few to get suggestions.` : "No new connections in that file.", added >= 10);
