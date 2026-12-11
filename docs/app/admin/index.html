@@ -200,9 +200,7 @@ function insightsHtml(x, d) {
         <div class="tile${GOOGLE_SIGNIN.status === "In production" ? "" : " big"}"><div class="n" style="font-size:20px">${esc(GOOGLE_SIGNIN.status)}</div><div class="l">Checked ${esc(GOOGLE_SIGNIN.checked)}. <a href="${GOOGLE_SIGNIN.url}" target="_blank" rel="noopener">Check now</a></div></div></div>
       <div class="card"><h2>Server requests by day</h2><p class="hint">Drafts and lookups our server handled. ${fmt((x.health || []).reduce((a, r) => a + (+r.failed || 0), 0))} failed and ${fmt((x.health || []).reduce((a, r) => a + (+r.limited || 0), 0))} hit a daily limit in this range.</p>
         ${columns((x.health || []).map(r => ({ day: r.day, ok: r.requests - r.failed - r.limited, bad: +r.failed + +r.limited })), "ok", "bad", "Worked", "Failed or limited")}</div>
-    </div>
-
-    <h3 class="sec">Usage</h3>`;
+    </div>`;
 }
 
 async function load() {
@@ -221,7 +219,7 @@ async function load() {
         · usage numbers are anonymous (one random ID per browser)</div>
       <button onclick="load()">Refresh</button>
     </div>
-    ${insightsHtml(ins.error ? null : ins.data, d)}
+    <h3 class="sec">Usage</h3>
     <div class="tiles">
       <div class="tile"><div class="n">${fmt(d.testers)} / ${fmt(d.limit)}</div><div class="l">Tester accounts (all time)</div></div>
       <div class="tile"><div class="n">${fmt(d.signed_in_recently)}</div><div class="l">Testers who signed in</div></div>
@@ -244,7 +242,8 @@ async function load() {
         ${table(d.daily, [{ h: "Day", k: "day" }, { h: "Browsers", k: "browsers", num: 1, f: fmt }, { h: "Minutes", k: "minutes", num: 1, f: fmt }])}</div>
       <div class="card"><h2>Waitlist</h2><p class="hint">People who found us full and asked for a spot. Email only if they chose to leave one.</p>
         ${table(d.waitlist, [{ h: "When", k: "at", f: v => esc(new Date(v).toLocaleString()) }, { h: "Email", k: "email", f: v => v ? esc(v) : `<span class="empty">not given</span>` }], "No requests yet.")}</div>
-    </div>`;
+    </div>
+    ${insightsHtml(ins.error ? null : ins.data, d)}`;
 }
 
 sb.auth.onAuthStateChange((event, session) => {
